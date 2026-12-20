@@ -1,0 +1,41 @@
+# Fichiers produits par la compilation (recréés à chaque fois)
+.gradle/
+.kotlin/
+build/
+captures/
+
+# Applications fabriquées (se refabriquent avec gradlew)
+*.apk
+*.aab
+
+# Bases de données (jamais dans Git, même de test)
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+*.finbud
+
+# Réglages propres à ce PC (chemin du SDK Android)
+local.properties
+
+# Android Studio
+.idea/
+*.iml
+
+# SECRETS : jamais dans Git (clés, mots de passe, certificats)
+*.jks
+*.keystore
+*.p12
+secrets.properties
+.env
+google-services.json
+
+# VRAIS TICKETS ET PHOTOS : jamais dans Git
+corpus-prive/
+*.heic
+*.heif
+*.jpg
+*.jpeg
+*.dng

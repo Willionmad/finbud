@@ -1,0 +1,46 @@
+// Coque Android : démarre FinBud et assemble les modules.
+plugins {
+    alias(libs.plugins.finbud.android.application)
+    alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.metro)
+}
+
+android {
+    namespace = "app.finbud"
+
+    defaultConfig {
+        // Identifiant définitif sur Google Play : il ne pourra plus jamais changer (DA-018, proposée).
+        applicationId = "app.finbud"
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    buildTypes {
+        debug {
+            // Version de développement : installable à côté de la future version publiée.
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+        }
+        release {
+            // R8 : réduit et brouille le code de la version publiée (V2_06 §7).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+}
+
+dependencies {
+    implementation(projects.core.money)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.compose.runtime)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
+
+    testImplementation(libs.kotlin.test)
+}

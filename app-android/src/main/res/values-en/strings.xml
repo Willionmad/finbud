@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts in ENGLISH (V2_24 C.7). -->
+<resources>
+    <string name="accueil_provisoire_titre">The foundations are laid</string>
+    <string name="accueil_provisoire_detail">FinBud is being built, brick by brick.</string>
+    <string name="accueil_provisoire_version">Version %1$s</string>
+    <string name="accueil_provisoire_exemple">Sample amount: %1$s</string>
+</resources>

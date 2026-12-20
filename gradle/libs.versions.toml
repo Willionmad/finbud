@@ -1,0 +1,55 @@
+# Catalogue de versions : toutes les versions des outils et bibliothèques au même endroit (V2_24 C.9).
+# Relevées le 20/12/2026 sur les dépôts officiels (Maven Central, Google Maven, Gradle Plugin Portal).
+# Règle : une bibliothèque ajoutée = permissions examinées (DA-003) et version notée ici.
+[versions]
+agp = "9.5.3"
+kotlin = "2.5.0"
+compose-multiplatform = "1.13.0"
+compose-material3 = "1.13.0"
+androidx-activity = "1.13.0"
+android-compileSdk = "37"
+android-compileSdkMinor = "2" # plateforme 37.2 exigée par Compose 1.13
+android-minSdk = "31" # Android 12 (V2_24 G.1)
+android-targetSdk = "37"
+metro = "1.6.1" # injection de dépendances (V2_24 C.6), compatible Kotlin 2.5.0
+kover = "0.9.11" # mesure de la couverture des tests
+ktlint-gradle = "15.0.1"
+ktlint = "1.8.0"
+detekt = "2.0.0-alpha.8" # DA-019 (proposée) : seule version qui lit Kotlin 2.5 et Java 25
+junit = "4.13.2"
+
+[libraries]
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
+compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-multiplatform" }
+compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
+compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }
+compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+junit = { module = "junit:junit", version.ref = "junit" }
+
+# Outils utilisés par les « règles de construction » (build-logic).
+gradle-android = { module = "com.android.tools.build:gradle", version.ref = "agp" }
+gradle-kotlin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+gradle-compose = { module = "org.jetbrains.compose:compose-gradle-plugin", version.ref = "compose-multiplatform" }
+gradle-compose-compiler = { module = "org.jetbrains.kotlin:compose-compiler-gradle-plugin", version.ref = "kotlin" }
+gradle-kover = { module = "org.jetbrains.kotlinx:kover-gradle-plugin", version.ref = "kover" }
+gradle-ktlint = { module = "org.jlleitschuh.gradle:ktlint-gradle", version.ref = "ktlint-gradle" }
+gradle-detekt = { module = "dev.detekt:detekt-gradle-plugin", version.ref = "detekt" }
+gradle-metro = { module = "dev.zacsweers.metro:gradle-plugin", version.ref = "metro" }
+
+[plugins]
+androidApplication = { id = "com.android.application", version.ref = "agp" }
+androidMultiplatformLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
+kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+metro = { id = "dev.zacsweers.metro", version.ref = "metro" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-gradle" }
+detekt = { id = "dev.detekt", version.ref = "detekt" }
+
+# Règles de construction FinBud (dossier build-logic).
+finbud-kmp-bibliotheque = { id = "finbud.kmp.bibliotheque" }
+finbud-noyau = { id = "finbud.noyau" }
+finbud-android-application = { id = "finbud.android.application" }

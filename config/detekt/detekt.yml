@@ -1,0 +1,22 @@
+# Réglages de detekt (analyse du code) propres à FinBud.
+# Base : la configuration par défaut de detekt ; seuls les écarts sont notés ici, chacun justifié.
+
+naming:
+  FunctionNaming:
+    # Les fonctions @Composable commencent par une majuscule (convention de Compose).
+    ignoreAnnotated: ['Composable']
+  MatchingDeclarationName:
+    active: false
+
+style:
+  MagicNumber:
+    # Les tests regorgent d'exemples chiffrés (montants du journal) : c'est voulu.
+    excludes: ['**/test/**', '**/*Test/**']
+  UnusedPrivateProperty:
+    active: true
+
+complexity:
+  LongMethod:
+    excludes: ['**/test/**', '**/*Test/**']
+  TooManyFunctions:
+    excludes: ['**/test/**', '**/*Test/**']

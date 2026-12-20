@@ -1,0 +1,423 @@
+# Registre des décisions d'architecture (DA)
+
+*Recopié dans le dépôt du vrai projet le 21/12/2026 (étape 3, lot 1) : **cette copie fait foi désormais** ; `V2_29` dans les documents du projet en est la version d'origine (DA-001 à DA-016).*
+
+*Créé le 14/12/2026 (spike S1, lot 3). Prévu par `V2_24` §C (validé le 12/12) et §G.8. Une fiche par décision technique prise **pendant le développement** ; les grandes décisions de stack restent dans `V2_24`. Une fiche n'est jamais effacée : si une décision change, on ajoute une nouvelle fiche qui « remplace » l'ancienne. Ce registre sera recopié dans le dépôt du vrai projet à l'étape 3 (Fondations).*
+
+**Statuts** : *Proposée* (en discussion) · *Acceptée* (validée par l'utilisateur) · *Remplacée par DA-xxx*.
+
+| N° | Décision | Date | Statut |
+|---|---|---|---|
+| DA-001 | Fenêtre d'empreinte intégrée à Android, sans `androidx.biometric` | 14/12/2026 | Acceptée |
+| DA-002 | Clés du Keystore dans StrongBox, repli sur le TEE | 14/12/2026 | Acceptée |
+| DA-003 | Permissions ajoutées par Glance : garder les prévues, retirer les autres | 14/12/2026 | Acceptée |
+| DA-004 | Clé des photos dérivée de la clé de la base (HKDF) | 14/12/2026 | Acceptée |
+| DA-005 | Télémétrie de ML Kit neutralisée | 14/12/2026 | Acceptée |
+| DA-006 | Modèles d'IA de tiers hors de Git, empreinte vérifiée | 14/12/2026 | Acceptée |
+| DA-007 | Argon2id par BouncyCastle : 64 Mio, t=3, p=1, plafonds à la lecture | 14/12/2026 | Acceptée |
+| DA-008 | Niveau Coffre : double enveloppe (code dedans, Keystore dehors), essais limités | 14/12/2026 | Acceptée |
+| DA-009 | Format du fichier `.finbud`, version 1 | 14/12/2026 | Acceptée |
+| DA-010 | Contenu des sauvegardes : export logique en blocs, restauration en deux temps | 14/12/2026 | Acceptée |
+| DA-011 | Migrations de la base : écrites à la main, protégées par une copie, sauvegardes d'exemple gardées | 14/12/2026 | Acceptée |
+| DA-012 | Accès à Internet : HTTPS seulement, télémétrie de ML Kit toujours neutralisée | 17/12/2026 | Acceptée |
+| DA-013 | Session du compte chiffrée par une clé du Keystore réservée | 17/12/2026 | Acceptée |
+| DA-014 | Protocole du foyer v1 : registre signé, listes closes, clés du téléphone enveloppées | 17/12/2026 | Acceptée |
+| DA-015 | Foyer sur le vrai serveur : X25519 et Ed25519 par BouncyCastle, registre publié avec l'état des membres | 18/12/2026 | Acceptée |
+| DA-016 | Réveil vide FCM : contenu constant, jetons visibles du seul serveur, copie sans clé écran verrouillé | 18/12/2026 | Acceptée |
+| DA-017 | Arrondi des moitiés et répartition d'un montant | 21/12/2026 | Acceptée |
+| DA-018 | Identifiant de l'application : `app.finbud` (version de développement `app.finbud.dev`) | 21/12/2026 | Acceptée |
+| DA-019 | detekt 2.0 (alpha) au lieu de la version stable 1.23 | 21/12/2026 | Acceptée |
+| DA-020 | Contrôles maison en tâches Gradle testées (couches, argent sans virgule, manifeste) | 21/12/2026 | Acceptée |
+
+---
+
+## DA-001 — Fenêtre d'empreinte intégrée à Android, sans `androidx.biometric`
+
+- **Date** : 14/12/2026 · **Statut** : Acceptée (validée par l'utilisateur après les tests au doigt) · **Origine** : spike S1, lot 3 (commit `1ff9863`, étiquette `lot-3`).
+- **Contexte** : `V2_24` (A.4, B.2) impose une empreinte qui déverrouille réellement la clé (BiometricPrompt + CryptoObject). Deux façons de l'afficher existent : la fenêtre intégrée à Android (`android.hardware.biometrics.BiometricPrompt`) ou la bibliothèque Jetpack `androidx.biometric`. La bibliothèque sert surtout à faire fonctionner l'empreinte sur les vieux Android (avant 9 ou 11) ; FinBud démarre à **Android 12 (API 31)** (`V2_24` G.1).
+- **Décision** : utiliser **la fenêtre intégrée à Android**, avec empreinte « forte » seulement (`BIOMETRIC_STRONG`) et un CryptoObject à chaque usage. Pas de dépendance `androidx.biometric`.
+- **Raisons** :
+  1. Toutes les fonctions nécessaires existent dès Android 12 : empreinte forte, CryptoObject, bouton « Annuler », vérification de disponibilité (`BiometricManager`).
+  2. Une dépendance de moins (règle de chaîne d'approvisionnement réduite, `V2_24` A.4 point 3, `V2_06` menace 12).
+  3. Fonctionne avec l'écran Compose actuel sans changer le type d'activité (la bibliothèque exige une `FragmentActivity`).
+- **Alternatives écartées** : `androidx.biometric` (utile seulement pour les versions d'Android que FinBud ne prend pas en charge ; ajoute une dépendance et une contrainte d'activité).
+- **Conséquences** :
+  - Permission `USE_BIOMETRIC` dans le manifeste (prévue par `V2_06` §permissions ; permission « normale », aucune fenêtre d'autorisation) ; le script `verifier-apk.ps1` l'accepte, et **elle seule** en plus de la permission interne d'AndroidX.
+  - Code et messages de la fenêtre écrits par FinBud (titre, sous-titre, « Annuler ») : à traduire en anglais avec le reste (`V2_24`, langues).
+  - **Code PIN, schéma ou mot de passe du téléphone non acceptés** à la place de l'empreinte : en cas d'échec ou d'annulation, FinBud demandera **son propre code** (niveau Coffre, `V2_24` B.2), comme prévu.
+  - Côté iOS (plus tard) : Face ID / Touch ID par l'équivalent natif ; aucun impact sur le code commun.
+- **Preuves** : tests sur le Pixel 10 Pro (Android 17) : clé empreinte inutilisable sans doigt (`IllegalBlockSizeException`) ; tests manuels de l'utilisateur validés le 14/12 : activation, déverrouillage, annulation, mauvais doigt refusé, **empreinte FinBud désactivée après l'ajout d'une nouvelle empreinte au téléphone**.
+- **À revoir si** : FinBud devait un jour descendre sous Android 12, ou si Google rendait obsolète la fenêtre intégrée.
+
+---
+
+## DA-002 — Clés du Keystore dans StrongBox, repli sur le TEE
+
+- **Date** : 14/12/2026 · **Statut** : Acceptée · **Origine** : spike S1, lot 3 (commit `1ff9863`, étiquette `lot-3`).
+- **Contexte** : `V2_24` B.2 prévoit « StrongBox si disponible ». Le Pixel 10 Pro a une puce de sécurité séparée (Titan M2) ; beaucoup de téléphones d'entrée de gamme n'en ont pas et n'offrent que la zone sécurisée du processeur (TEE).
+- **Décision** : chaque clé du Keystore (clé Appareil et clé Empreinte) est **d'abord demandée dans StrongBox** ; si le téléphone répond « StrongBox indisponible », elle est **créée dans le TEE**. Une clé **seulement logicielle est refusée** (test automatique).
+- **Réglages de chaque clé** (AES-256-GCM, jamais extractible) :
+  - toutes : utilisables **seulement téléphone déverrouillé** (`setUnlockedDeviceRequired`) ;
+  - clé Empreinte : en plus, **empreinte forte à chaque usage** (durée 0 s) et **détruite si une nouvelle empreinte est enregistrée** (`setInvalidatedByBiometricEnrollment`).
+- **Raisons** : StrongBox est le niveau le plus protégé (puce isolée, résistante aux attaques physiques) ; le repli TEE garde FinBud utilisable sur tous les téléphones Android 12+ avec une protection matérielle (`V2_06` menace 1, MASVS L2).
+- **Alternatives écartées** : StrongBox obligatoire (exclurait des téléphones d'entrée de gamme) ; TEE pour tous (renonce sans raison à la puce quand elle existe).
+- **Conséquences** :
+  - Le niveau obtenu (StrongBox ou TEE) sera **mesuré sur le téléphone d'entrée de gamme** à acheter avant le printemps 2027.
+  - StrongBox est plus lent que le TEE : sur le Pixel, l'ouverture de l'enveloppe Appareil prend **32 ms** (acceptable). À remesurer sur l'entrée de gamme.
+  - Format d'enveloppe du spike : `[version][taille IV][IV 12 octets][clé chiffrée + sceau GCM 16 octets]` = 62 octets. Il sera repris (ou versionné) à l'étape 3.
+- **Preuves** : tests automatiques sur le Pixel : clé non extractible, rangée dans « StrongBox (puce dédiée) », règles de déverrouillage et d'empreinte vérifiées dans la fiche de la clé (`KeyInfo`), enveloppe modifiée d'un bit refusée, crypto-effacement effectif.
+- **À revoir si** : le téléphone d'entrée de gamme montre des lenteurs ou des erreurs StrongBox.
+
+---
+
+## DA-003 — Permissions ajoutées par Glance : garder les prévues, retirer les autres
+
+- **Date** : 14/12/2026 · **Statut** : Acceptée (validée par l'utilisateur après les tests du widget) · **Origine** : spike S1, lot 4 (étiquette `lot-4`).
+- **Contexte** : le widget utilise Jetpack Glance 1.2.0, qui s'appuie sur **WorkManager** pour dessiner le widget en arrière-plan. WorkManager ajoute d'office 4 permissions « normales » (accordées sans fenêtre) au manifeste. Le contrôle automatique de l'APK (`scripts/verifier-apk.ps1`) les a détectées et a mis le build en rouge.
+- **Décision** :
+
+  | Permission | Rôle | Décision | Raison |
+  |---|---|---|---|
+  | `ACCESS_NETWORK_STATE` | Savoir si le réseau est disponible (ne permet **pas** d'envoyer ni de recevoir) | **Gardée** | Prévue dans `V2_06` (« Internet + état du réseau ») |
+  | `RECEIVE_BOOT_COMPLETED` | Être prévenu du redémarrage du téléphone | **Gardée** | Prévue dans `V2_06` (« Redémarrage : reprogrammer les rappels ») |
+  | `WAKE_LOCK` | Empêcher la mise en veille pendant une tâche | **Retirée** (`tools:node="remove"`) | Non prévue ; inutile au widget (Android 12+ passe par JobScheduler) |
+  | `FOREGROUND_SERVICE` | Lancer une tâche longue visible (notification) | **Retirée** (`tools:node="remove"`) | Non prévue ; FinBud n'a aucune tâche de ce type |
+
+- **Règle générale** : toute permission ajoutée par une bibliothèque est **examinée une par une** ; elle n'est gardée que si elle figure dans la liste de `V2_06`. Le script de contrôle de l'APK contient la **liste exacte des permissions autorisées** (biométrie, état du réseau, redémarrage) et passe au rouge pour toute autre, en particulier `INTERNET` tant que le back-end n'est pas branché.
+- **Alternatives écartées** : tout accepter (permissions non justifiées dans la fiche Play Store, contraire à `V2_06`) ; widget sans Glance, en `RemoteViews` à l'ancienne (plus de code, contraire à `V2_24` A.4 point 2).
+- **Conséquences** :
+  - Les retraits devront être **revérifiés à chaque mise à jour** de Glance ou de WorkManager (le script de l'APK le fera automatiquement).
+  - Si une future fonction a besoin d'une tâche longue (ex. synchronisation lourde), `FOREGROUND_SERVICE` sera réexaminée par une nouvelle fiche.
+  - La déclaration des permissions du Play Store (`V2_06`) reste inchangée.
+- **Preuves** : APK contrôlé vert (seules `USE_BIOMETRIC`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED` + la permission interne d'AndroidX) ; 25 tests sur le Pixel verts ; tests manuels du widget validés par l'utilisateur (pose, montant masqué puis visible, mise à jour après ajout, ouverture de FinBud au toucher, effacement) ; aucune erreur de permission dans le journal du téléphone.
+- **À revoir si** : une mise à jour de Glance / WorkManager ajoute une permission, ou si le widget cesse de se mettre à jour sans `WAKE_LOCK` sur un autre téléphone (à vérifier sur l'entrée de gamme).
+
+---
+
+## DA-004 — Clé des photos dérivée de la clé de la base (HKDF)
+
+- **Date** : 14/12/2026 · **Statut** : Acceptée (validée par l'utilisateur après les tests du lot 5) · **Origine** : spike S1, lot 5 (commit `0dd6d9f`, étiquette `lot-5`).
+- **Contexte** : `V2_24` B.7 impose des photos de tickets **chiffrées une par une** par un module maison (`EncryptedFile` de Jetpack est obsolète). Il faut choisir d'où vient la clé de ces photos : une clé de plus dans le Keystore, ou une clé fabriquée à partir de la clé de la base.
+- **Décision** : la clé des photos est **dérivée de la clé de la base** par **HKDF-SHA256** (étiquette `finbud-photos-v1`). Chaque photo est chiffrée en **AES-256-GCM** avec un IV neuf ; le **nom de la photo** (identifiant aléatoire) est scellé avec son contenu (donnée associée GCM). Format du fichier : `[version 1 octet][IV 12 octets][photo chiffrée + sceau 16 octets]`.
+- **Raisons** :
+  1. **Même protection que la base** : la photo n'est lisible que si la base l'est (niveau Appareil, empreinte ou, plus tard, code Coffre) ; aucune enveloppe ni clé de plus à gérer.
+  2. **Crypto-effacement unique** : détruire les clés de la base rend aussi toutes les photos illisibles (`V2_24` B.2).
+  3. **Sauvegarde `.finbud` simple** (spike S2) : la clé de la base suffit pour relire les photos sauvegardées.
+  4. Une clé dérivée ne permet pas de remonter à la clé de la base ; la séparation des usages est assurée par l'étiquette HKDF.
+- **Alternatives écartées** : clé séparée dans le Keystore (une enveloppe de plus, et des photos qui ne suivraient pas le niveau de verrouillage de la base) ; réutiliser directement la clé de la base (même clé pour deux usages différents, déconseillé).
+- **Conséquences** :
+  - Si la clé de la base change un jour (rotation), les photos devront être rechiffrées (ou l'ancienne clé gardée pour les relire) : à prévoir avec le format versionné.
+  - Les fichiers photos sont rangés dans le dossier privé non sauvegardé (`no_backup/photos`), jamais dans la galerie.
+- **Preuves** : 10 tests sur le Pixel (aller-retour identique, fichier illisible, autre clé de base refusée, même clé de base relit les photos, fichier modifié refusé, **deux photos échangées refusées**, IV différent à chaque chiffrement, aucun JPEG en clair dans les dossiers) ; tests manuels de l'utilisateur validés le 14/12 ; contrôle `adb` des dossiers après le test.
+- **À revoir si** : le spike S2 montre qu'une rotation de la clé de la base est nécessaire, ou si les photos doivent un jour être partagées avec le foyer (elles devraient alors avoir leur propre clé).
+
+---
+
+## DA-005 — Télémétrie de ML Kit neutralisée
+
+- **Date** : 14/12/2026 · **Statut** : Acceptée (validée par l'utilisateur après les tests du lot 6a) · **Origine** : spike S1, lot 6a (commit `921fa11`, étiquette `lot-6a`).
+- **Contexte** : `V2_24` D.1 et D.3 : ML Kit envoie à Google des statistiques de diagnostic (appareil, application, identifiant par installation, temps, codes d'erreur ; jamais l'image), sans réglage documenté pour l'arrêter ; s'il gagne le concours OCR, sa télémétrie doit être neutralisée. La bibliothèque `com.google.mlkit:text-recognition` 16.0.1 ajoute d'office au manifeste la permission `INTERNET` et trois composants « datatransport » chargés de préparer et d'envoyer ces statistiques.
+- **Décision** : dans le manifeste de FinBud (`tools:node="remove"`) :
+  - **retirer la permission `INTERNET`** ajoutée par ML Kit (le spike n'a aucun accès à Internet : Android bloque alors tout envoi) ;
+  - **retirer les 3 composants d'envoi** : `TransportBackendDiscovery` (service qui déclare le moyen d'envoi), `JobInfoSchedulerService` et `AlarmManagerSchedulerBroadcastReceiver` (planification des envois). Sans eux, les statistiques sont jetées sur place.
+- **Contrôles automatiques** : le script `verifier-apk.ps1` passe au rouge si `INTERNET` ou un composant `datatransport` apparaît ; sur le Pixel, un test vérifie que la permission Internet est refusée, qu'aucun composant d'envoi n'est installé et que **le compteur réseau de l'application ne bouge pas d'un octet** pendant la lecture de 6 tickets par les deux moteurs.
+- **Alternatives écartées** : laisser la télémétrie (contraire à `V2_06` : aucune donnée ne part sans choix de l'utilisateur) ; ML Kit « non intégré » via Google Play services (modèle téléchargé et exécuté par une autre application : moins de maîtrise).
+- **Conséquences** :
+  - **Limite** : ces contrôles prouvent que **FinBud** n'envoie rien ; ils ne peuvent pas observer Google Play services (autre application), avec laquelle ML Kit peut dialoguer. À examiner si ML Kit gagne le concours.
+  - **Dans la vraie application**, qui aura Internet (synchronisation du foyer), le retrait de la permission ne suffira plus : seuls les 3 composants retirés protégeront. Il faudra alors un **test de non-envoi à chaque version** (`V2_24` D.3) et une mention dans la politique de confidentialité.
+  - Les retraits sont à revérifier à chaque mise à jour de ML Kit (le script le fait).
+- **Preuves** : APK contrôlé vert (aucune permission Internet, aucun composant `datatransport`) ; 5 tests du concours verts sur le Pixel, dont « aucun envoi réseau pendant la lecture » et « composants d'envoi absents » ; ML Kit fonctionne normalement sans eux (60 tickets lus).
+- **À revoir si** : ML Kit est retenu (étudier les échanges avec Google Play services), ou si une mise à jour de ML Kit ajoute d'autres composants d'envoi.
+
+---
+
+## DA-006 — Modèles d'IA de tiers hors de Git, empreinte vérifiée
+
+- **Date** : 14/12/2026 · **Statut** : Acceptée · **Origine** : spike S1, lot 6a (commit `921fa11`, étiquette `lot-6a`).
+- **Contexte** : PaddleOCR a besoin de deux modèles (détection 4,6 Mo, lecture latine 7,5 Mo), publiés par des tiers (PaddlePaddle, convertis en ONNX par le projet RapidOCR). Ce sont des fichiers lourds venant de l'extérieur : risque de chaîne d'approvisionnement (`V2_06` menace 12) et dépôt Git alourdi.
+- **Décision** :
+  - les modèles **ne sont pas dans Git** (`.gitignore` : `**/assets/ocr/`) ;
+  - le script `scripts/telecharger-modeles-ocr.ps1` les télécharge depuis leur source publiée et **vérifie leur empreinte SHA-256**, inscrite dans le script (donc dans Git) ; un fichier dont l'empreinte diffère est **supprimé** et le script échoue ;
+  - le dictionnaire de caractères est lu **dans le modèle lui-même** (métadonnée), jamais dans un fichier publié à part ; un test vérifie que le modèle a exactement « dictionnaire + 2 » classes.
+- **Raisons** : on sait exactement quel fichier est utilisé (l'empreinte publiée par la source a été recoupée) ; un fichier modifié ou remplacé est refusé ; le dépôt reste léger. Le contrôle du dictionnaire a déjà servi : le dictionnaire officiel publié à part (836 caractères) ne correspondait pas au modèle ONNX (502).
+- **Alternatives écartées** : modèles dans Git (dépôt lourd, provenance moins visible) ; téléchargement par l'application au premier lancement (exigerait Internet, contraire à `V2_24` D.3 « sur le téléphone »).
+- **Conséquences** : un build sur un nouvel ordinateur demande de lancer le script une fois ; si la source disparaît, garder une copie des modèles hors de Git (empreintes inchangées). Dans le vrai projet (étape 3), le script deviendra une tâche du build et sera exécuté par l'intégration continue. Licences : PaddleOCR et les modèles sont sous licence Apache 2.0 (à mentionner dans l'écran « À propos »).
+- **Preuves** : script vert (2 empreintes conformes) ; test « dictionnaire conforme au modèle » vert sur le Pixel ; `git status` : aucun modèle suivi.
+- **À revoir si** : FinBud entraîne un jour ses propres modèles, ou si ML Kit est retenu (plus de modèles de tiers à télécharger).
+
+---
+
+## DA-007 — Argon2id par BouncyCastle : 64 Mio, t=3, p=1, plafonds à la lecture
+
+- **Date** : 14/12/2026 · **Statut** : Acceptée (validée par l'utilisateur avec le lot S2-1) · **Origine** : spike S2, lot 1 (étiquette `s2-lot-1`).
+- **Contexte** : `V2_24` B.2 et B.4 : le code à 6 chiffres (niveau Coffre) et le mot de passe de sauvegarde `.finbud` sont transformés en clé par **Argon2id**, au-dessus du minimum OWASP (19 Mio, t=2, p=1), avec une cible de ≈ 64 Mio, t=3, ≈ 1 s sur le Pixel « à calibrer au spike S2 ». `V2_24` B.8 prévoit `cryptography-kotlin` + Argon2id de BouncyCastle derrière une interface remplaçable. Vérification faite : **`cryptography-kotlin` 0.6.0 ne propose pas Argon2id** (seulement PBKDF2 pour les mots de passe).
+- **Décision** :
+  1. **Bibliothèque** : Argon2id de **BouncyCastle 1.87** (`bcprov-jdk18on`, générateur `Argon2BytesGenerator` seulement), version 1.3 de l'algorithme, derrière l'interface `DerivationMotDePasse` ; écrit une seule fois pour le PC et Android (dossier commun `jvmEtAndroidMain`).
+  2. **Réglages par défaut** : **64 Mio, t=3, p=1**, clé de 32 octets — mesuré **924 ms** sur le Pixel 10 Pro (médiane de 3, écarts < 3 %).
+  3. **Sel** : 16 octets aléatoires minimum, propre à chaque fichier ou enveloppe, enregistré en clair avec les réglages.
+  4. **Plafonds à la lecture** : un fichier ou une enveloppe dont les réglages sont **sous le minimum OWASP** ou **au-dessus de 256 Mio, t=10, p=4** est refusé **avant tout calcul**.
+  5. **Règle de calibrage** (code pur, testée) : parmi les réglages dont la médiane tient sous 1,2 s et la mémoire sous 64 Mio, garder le plus de mémoire puis le plus d'itérations.
+- **Raisons** :
+  1. 64 Mio, t=3 tombe **exactement** sur la cible de `V2_24` (≈ 1 s) : chaque essai d'un pirate coûte ≈ 1 s et 64 Mio de mémoire, ≈ 3,4 fois le minimum OWASP en mémoire.
+  2. **Mémoire plafonnée à 64 Mio** : 128 Mio dépasse 1 s (1,3 à 2,5 s) et occupe la moitié de la mémoire permise à l'application (256 Mo sur le Pixel, souvent moins sur un téléphone d'entrée de gamme).
+  3. **p=1** : BouncyCastle calcule les voies l'une après l'autre ; plusieurs voies n'accéléreraient rien sur le téléphone.
+  4. **Plafonds** : l'en-tête `.finbud` est lisible ; sans plafond, un fichier piégé pourrait exiger 4 Gio et faire planter FinBud, ou un fichier modifié pourrait abaisser les réglages (l'en-tête sera de plus scellé au lot S2-3).
+  5. **Poids négligeable** : optimisé par R8, BouncyCastle + `cryptography-kotlin` ajoutent ≈ 80 Ko de code (bibliothèque brute : 7,3 Mo).
+- **Alternatives écartées** : PBKDF2 de `cryptography-kotlin` (n'utilise pas de mémoire : bien plus rapide sur les cartes graphiques d'un pirate ; contraire à `V2_24` B.4) ; Argon2 en code natif C (plus rapide, mais code natif à compiler pour 4 processeurs et à maintenir, inutile puisque 1 s est atteinte) ; `kotlin-multiplatform-libsodium` et `lazysodium-android` (déjà écartés par `V2_24` B.8).
+- **Conséquences** :
+  - Les réglages sont **enregistrés avec chaque fichier** : on pourra les augmenter plus tard sans rendre illisibles les anciennes sauvegardes (dans la limite des plafonds).
+  - **Code à 6 chiffres** : un million de combinaisons seulement ; même à 1 s par essai, Argon2id seul ne suffit pas → le lot S2-2 lie la clé du code au **Keystore** (les essais ne sont possibles que sur le téléphone) et limite le nombre d'essais.
+  - À **recalibrer** sur la version publiée (étape 3) et sur le **téléphone d'entrée de gamme** : le test `calibrageArgon2id` le fait automatiquement. Si l'entrée de gamme dépasse ≈ 2 s, réglage propre à l'appareil possible (il est enregistré avec l'enveloppe) sans descendre sous le minimum OWASP.
+  - iOS (plus tard) : même interface, autre implémentation ; les exemples officiels (RFC 9106) serviront de test commun.
+- **Preuves** : exemple officiel RFC 9106 §5.3 et exemple de l'implémentation de référence (64 Mio, t=2) **identiques sur le PC et sur le Pixel** ; 10 réglages mesurés sur le Pixel (tableau dans `V2_28` §4 quinquies) ; garde-fous testés (réglages faibles, 4 Gio, sel court) ; 74 tests PC + 45 tests Pixel verts ; APK contrôlé vert (aucune permission nouvelle).
+- **À revoir si** : le téléphone d'entrée de gamme est trop lent ou manque de mémoire ; `cryptography-kotlin` ajoute Argon2id (on pourrait alors retirer BouncyCastle) ; l'OWASP relève son minimum.
+
+---
+
+## DA-008 — Niveau Coffre : double enveloppe (code dedans, Keystore dehors), essais limités
+
+- **Date** : 14/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 14/12, avec la règle des essais) · **Origine** : spike S2, lot 2 (étiquette `s2-lot-2`).
+- **Contexte** : `V2_24` B.2 : au niveau Coffre, la clé de base est « en plus enveloppée par une clé dérivée du code (Argon2id) liée au Keystore ». Un code de 6 chiffres n'a qu'**un million** de combinaisons (10 000 pour 4 chiffres) : même à ≈ 1 s par essai (DA-007), un pirate qui copierait les fichiers les essaierait tous en ≈ 12 jours sur un seul ordinateur, beaucoup moins sur plusieurs. Argon2id seul ne suffit donc pas : il faut que **les essais ne soient possibles que sur le téléphone**, et qu'ils y soient **limités**. Aucune règle de limitation n'existait dans les documents.
+- **Décision** :
+  1. **Double enveloppe** : intérieure = clé de base chiffrée (AES-256-GCM) par Argon2id(code, sel) aux réglages DA-007, en-tête « version + réglages + sel » scellé (83 octets) ; extérieure = cette enveloppe chiffrée par une **clé du Keystore** propre au code (`<préfixe>.coffre`, StrongBox ou TEE, téléphone déverrouillé exigé, DA-002). Seule l'enveloppe extérieure est écrite sur le disque.
+  2. **Activation** : l'enveloppe du code est écrite, **puis** l'enveloppe et la clé du niveau Appareil sont détruites (jamais de clé sans enveloppe). L'enveloppe empreinte est conservée. **Désactivation** : exige le code ; l'enveloppe Appareil est recréée **avant** la suppression de celle du code. **Changement** : exige l'ancien code ; nouvelle clé du Keystore et nouveau sel.
+  3. **Limitation des essais** : 5 essais libres ; ensuite 30 s, 1 min, 2 min, 5 min, 15 min, puis 1 h après chaque code faux ; pendant une attente, l'essai est refusé **sans vérifier le code** ; **aucun effacement automatique** ; tout code faux compte, quelle que soit sa longueur.
+  4. **Compteur** : fichier du dossier privé (`no_backup`), augmenté et enregistré **avant** le calcul, remis à zéro par un code juste ; compteur absent (code activé) ou abîmé → attente maximale (1 h) ; heure du téléphone reculée → l'attente recommence à partir de maintenant ; jamais de blocage définitif.
+- **Raisons** :
+  1. **Pas d'attaque hors ligne** : sans la clé du Keystore (qui ne sort jamais de la puce), l'enveloppe intérieure est inaccessible ; les essais doivent passer par le téléphone, donc par la limitation.
+  2. **Plus de 100 ans** pour essayer tous les codes à 6 chiffres sur le téléphone (≈ 1 an pour 4 chiffres), plus ≈ 1 s d'Argon2id par essai.
+  3. **Sans effacement automatique** : un enfant ou un proche qui joue avec le téléphone ne doit pas faire disparaître les données (FinBud n'a pas de copie sur un serveur).
+  4. **Compteur avant le calcul** : couper FinBud pendant les ≈ 1 s du calcul ne permet pas d'essayer gratuitement.
+  5. **Jamais bloqué pour toujours** : un compteur abîmé ou une horloge déréglée ne doit pas rendre les données inaccessibles.
+- **Alternatives écartées** : Argon2id seul, sans Keystore (attaque hors ligne possible en quelques jours) ; Keystore seul, sans Argon2id (pas de coût par essai si la limitation est contournée) ; effacement après N essais (perte de données trop facile, sans copie serveur) ; attente comptée avec l'horloge depuis le démarrage du téléphone (remise à zéro à chaque redémarrage).
+- **Conséquences** :
+  - **Limite** : sur un téléphone « rooté », le compteur peut être remis à zéro en restaurant l'ancien fichier ; les essais restent alors limités par Argon2id (≈ 1 s) et doivent se faire sur ce téléphone. Android n'offre pas aux applications de compteur gravé dans la puce (contrairement au code de verrouillage du téléphone lui-même).
+  - **Code oublié = données perdues** sans sauvegarde `.finbud` (déjà prévu : `V2_24` B.10, avertissement à l'activation).
+  - Dans la vraie application, le code est saisi dans un tableau de caractères effacé après usage (pas dans un texte `String`, impossible à effacer).
+  - **Interface** (signalé, non appliqué) : afficher les essais restants et l'attente ; écrans 6.3 et déverrouillage à dessiner en conséquence.
+  - Le format de l'enveloppe (version 1) sera repris ou versionné à l'étape 3, comme celui de DA-002.
+- **Preuves** : 16 tests PC + 15 tests Pixel (dont « lié au Keystore » : sans la clé du Keystore, même le bon code échoue ; bon code refusé en 2 ms pendant l'attente ; essai interrompu compté ; compteur saboté pénalisé ; horloge reculée ; codes de forme impossible comptés) ; tests manuels validés par l'utilisateur le 14/12 (dont 5 codes faux comptés de 1 à 5, attente de 30 s, bon code refusé puis accepté) ; mesures : activation 0,85 à 1,4 s, ouverture 0,6 à 1,1 s, clé dans StrongBox.
+- **À revoir si** : Android offre un jour aux applications une limitation d'essais dans la puce ; le téléphone d'entrée de gamme rend le code trop lent ; un usage réel montre que l'attente d'1 h gêne trop.
+
+---
+
+## DA-009 — Format du fichier `.finbud`, version 1
+
+- **Date** : 14/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 14/12) · **Origine** : spike S2, lot 3 (étiquette `s2-lot-3`).
+- **Contexte** : `V2_24` B.4 fixe le principe de la sauvegarde : « en-tête lisible (signature, version du format, version du schéma, paramètres Argon2id, sel) + contenu chiffré par segments de 64 Kio (AES-256-GCM, chaque segment authentifié, ordre protégé) » ; tests exigés : aller-retour, mauvais mot de passe, fichier abîmé ou tronqué. Restait à fixer la disposition exacte des octets, la façon de fabriquer les IV et de détecter un fichier coupé.
+- **Décision** :
+  1. **En-tête (42 octets, lisible)** : `FINBUD` (6) · version du format = 1 (1) · version de la base (2) · Argon2id : mémoire en Kio (4), itérations (1), parallélisme (1) · sel (16) · taille des segments (4) · préfixe des IV (7). Il est **scellé** avec chaque segment (donnée associée GCM).
+  2. **Témoin du mot de passe (16 octets)** : HKDF(clé maîtresse, « finbud-sauvegarde-v1-temoin »), comparé en temps constant.
+  3. **Clés** : clé maîtresse = Argon2id(mot de passe, sel) (DA-007) ; clé des segments = HKDF(clé maîtresse, « finbud-sauvegarde-v1-segments »).
+  4. **Segments** : contenu découpé en morceaux de **64 Kio** (le dernier plus court, éventuellement vide), chacun chiffré en AES-256-GCM (+ 16 octets de sceau).
+  5. **IV (12 octets)** = préfixe aléatoire du fichier (7) + numéro du segment (4) + drapeau « dernier » (1).
+  6. **Lecture** : refus **avant tout calcul** des réglages Argon2id hors bornes (DA-007) et d'une taille de segment hors de 16 octets à 1 Mio ; chaque segment est vérifié avant d'être remis ; résultats distincts : lu, mauvais mot de passe, format inconnu, réglages refusés, **tronqué**, **abîmé**.
+- **Raisons** :
+  1. **Construction éprouvée** (« STREAM » de Hoang, Reyhanitabar, Rogaway et Vizár ; même disposition d'IV que le flux AES-GCM-HKDF de Google Tink) : ordre protégé par le numéro, coupure détectée par le drapeau « dernier ».
+  2. **IV jamais réutilisés** : la clé change à chaque fichier (sel neuf) et le numéro change à chaque segment.
+  3. **Au fil de l'eau** : une sauvegarde de plusieurs dizaines de Mio s'écrit et se relit sans tout garder en mémoire (30 Mio relus en 1,1 s sur le Pixel, Argon2id compris).
+  4. **Témoin** : message clair « mot de passe incorrect » au lieu de « fichier abîmé » ; il n'aide pas un pirate (essayer un mot de passe sur le premier segment donnerait la même information, au même coût Argon2id).
+  5. **Surcoût négligeable** : 58 octets + 16 par segment de 64 Kio (0,025 %).
+- **Alternatives écartées** : un seul bloc GCM pour tout le fichier (oblige à tout garder en mémoire, et GCM est limité à ≈ 64 Gio par message) ; chiffrer le fichier de la base SQLCipher tel quel (contraire à B.4 : l'export logique doit se relire après mise à jour et sur iOS) ; format d'une bibliothèque externe comme `age` ou Tink (dépendance de plus, et pas d'Argon2id dans l'en-tête) ; segments numérotés sans drapeau « dernier » (un fichier coupé entre deux segments passerait pour complet).
+- **Conséquences** :
+  - **Restauration en deux temps** (lot S2-4) : un fichier coupé n'est découvert qu'à la fin, donc la restauration écrit dans une **base provisoire** et ne la garde que si la lecture va au bout.
+  - Le **contenu** (export logique) et sa version sont définis au lot S2-4 ; la « version de la base » de l'en-tête sert à la mise à niveau (lot S2-5).
+  - **Mot de passe à normaliser** (Unicode NFC) avant Argon2id dans la vraie application, pour la compatibilité Android ↔ iOS.
+  - Toute évolution du format passera par une **version 2** ; FinBud continuera de lire la version 1.
+- **Preuves** : 21 tests PC (dont chaque octet modifié détecté, coupure à chaque position détectée, segments échangés / supprimés / dupliqués, octets ajoutés, segment d'un autre fichier, IV uniques, réglages refusés sans calcul) ; 3 tests Pixel (30 Mio sur le disque, mauvais mot de passe, fichier coupé, aucun texte en clair) ; 111 tests PC + 63 tests Pixel verts.
+- **À revoir si** : une sauvegarde doit un jour être relue partiellement (accès direct à un segment) ou dépasser plusieurs Gio ; l'export logique du lot S2-4 impose une autre organisation.
+
+---
+
+## DA-010 — Contenu des sauvegardes : export logique en blocs, restauration en deux temps
+
+- **Date** : 14/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 14/12) · **Origine** : spike S2, lot 4 (étiquette `s2-lot-4`).
+- **Contexte** : `V2_24` B.4 veut un **export logique** (pas la copie du fichier SQLCipher), relisible après mise à jour et sur iOS, incluant les clés du téléphone et des foyers (E.5) ; A21 veut une restauration avec aperçu et remplacement. Le format du fichier (enveloppe chiffrée) est fixé par DA-009 ; restait à fixer ce qu'on met dedans et comment on restaure sans risque.
+- **Décision** :
+  1. **Contenu = suite de blocs** `type (1) · longueur (4) · données` : MANIFESTE (version de l'export, version de la base, date) en premier · CLES · DEPENSES (500 au plus par bloc) · PHOTO (identifiant + JPEG brut) · FIN (nombres et totaux) en dernier.
+  2. **JSON par kotlinx-serialization** (1.13.0, commun Android / iOS) pour tout sauf les photos, qui restent **en binaire** (pas de base64 : + 33 % évité).
+  3. **Forme des données propre à la sauvegarde** (ex. `DepenseExportee`), distincte des tables : les noms des champs sont un **contrat** (on en ajoute, on n'en renomme jamais).
+  4. **Compatibilité** : champs inconnus ignorés ; type de bloc ≥ 128 = facultatif (sauté s'il est inconnu) ; version d'export ou de base plus récente → « mettez FinBud à jour ».
+  5. **Garde-fous de lecture** : bloc > 32 Mio refusé avant de réserver la mémoire ; identifiant de photo limité à `[A-Za-z0-9-]`, 64 caractères (il devient un nom de fichier) ; totaux de FIN revérifiés ; rien après FIN.
+  6. **Restauration en deux temps** : (1) lecture dans une **base provisoire avec une nouvelle clé**, photos **rechiffrées**, tout revérifié, données actuelles intactes ; (2) après **aperçu** et accord, **remplacement**. Une **marque** sert de point de non-retour : une coupure avant elle ramène aux anciennes données, une coupure après elle est terminée au démarrage.
+  7. **Après restauration** : niveau Appareil ; code FinBud et empreinte (liés à l'ancienne clé) à réactiver.
+  8. **Mot de passe normalisé** en Unicode NFC avant Argon2id.
+- **Raisons** :
+  1. Indépendant de SQLCipher et de la structure des tables : survit aux mises à jour (migration au lot S2-5) et se relit sur iOS.
+  2. Au fil de l'eau : dépenses lues par paquets, une photo à la fois ; mémoire occupée ≤ 67 Mio dont 64 pour Argon2id (Pixel, 10 000 dépenses + 100 photos).
+  3. Rapide : 3,5 s pour sauvegarder, 4,6 s pour préparer la restauration, 0,1 s pour remplacer (Pixel).
+  4. Aucune perte possible : un fichier coupé n'est découvert qu'à la fin (DA-009) ; la base provisoire l'absorbe.
+  5. Nouvelle clé à chaque restauration : la clé de la base ne quitte jamais le téléphone et ne figure pas dans la sauvegarde.
+- **Alternatives écartées** : copie chiffrée du fichier SQLCipher (contraire à B.4, illisible sur iOS et après changement de schéma) ; tout en un seul JSON (oblige à tout garder en mémoire ; photos en base64 + 33 %) ; CBOR ou Protocol Buffers (plus compacts, mais moins lisibles pour déboguer, et les photos dominent la taille de toute façon) ; restaurer directement dans la base actuelle (un fichier coupé laisserait des données à moitié remplacées).
+- **Conséquences** :
+  - Chaque évolution du schéma (lot S2-5) devra garder la lecture des exports des versions précédentes.
+  - Étape 3 : copie de sécurité de 7 jours (A21) avec l'ancienne clé ; clés restaurées rangées dans le Keystore ; vérification de l'espace libre (≈ 2 fois les données) ; NFC aussi sur iPhone.
+  - Interface : proposer de réactiver le code et l'empreinte après une restauration.
+- **Preuves** : 17 tests PC + 6 tests Pixel (aller-retour 10 000 dépenses + 100 photos sur la vraie base chiffrée, deux coupures de courant simulées, fichier coupé, mauvais mot de passe, contenus piégés) ; test au doigt validé par l'utilisateur (6 points) ; 128 tests PC + 69 tests Pixel verts.
+- **À revoir si** : les sauvegardes deviennent très grosses (plusieurs Gio de photos) ou si la synchronisation (E.5) impose un autre découpage.
+
+---
+
+## DA-011 — Migrations de la base : écrites à la main, protégées par une copie, sauvegardes d'exemple gardées
+
+- **Date** : 14/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 14/12) · **Origine** : spike S2, lot 5 (étiquette `s2-lot-5`).
+- **Contexte** : `V2_24` B.3 : « numéro de version ; chaque migration testée depuis toutes les versions précédentes ; migration destructive interdite ; copie chiffrée de la base avant migration, conservée jusqu'au succès ». B.4 exige aussi de relire les sauvegardes des « versions précédentes ». Restait à choisir comment écrire, protéger et tester les migrations.
+- **Décision** :
+  1. **Migrations écrites à la main** (classe `Migration` de Room, ordres SQL explicites), une par passage de version, rangées dans une seule liste ; pas de migration automatique de Room ; **jamais** `fallbackToDestructiveMigration`.
+  2. **Mise à niveau protégée** : la version de la base est lue avant Room ; si elle est plus ancienne, **copie du fichier** (déjà chiffré) → migration → copie supprimée au succès ; échec → base remise depuis la copie ; copie trouvée au démarrage → on repart d'elle. Base plus récente que l'application → refus, sans y toucher.
+  3. **Schémas exportés par Room** (`schemas/…/N.json`) gardés dans Git ; la base de test « version N » est fabriquée avec leurs ordres SQL, un test vérifie qu'ils n'ont pas bougé.
+  4. **Une sauvegarde `.finbud` d'exemple par version** (données inventées, mot de passe de test) gardée **pour toujours** dans les tests ; chaque nouvelle version doit toutes les relire. Champs ajoutés : valeur par défaut dans la forme de la sauvegarde (DA-010).
+  5. Chaque migration est testée sur le PC **et** sur une base **chiffrée** sur le téléphone, avec un cas « migration en panne ».
+- **Raisons** :
+  1. Les migrations écrites à la main se lisent, se relisent en revue et se testent une par une ; une migration automatique peut supprimer ou recréer une table sans prévenir.
+  2. La copie couvre tous les cas, même ceux que SQLite ne sait pas annuler (application tuée, panne dans le code de migration) : la base est rendue intacte (testé).
+  3. Coût négligeable : 70 ms pour 10 000 dépenses chiffrées sur le Pixel, copie comprise ; 47 ms pour la vraie base de l'utilisateur.
+  4. Les fichiers d'exemple attrapent toute rupture de compatibilité des sauvegardes, même involontaire.
+- **Alternatives écartées** : migrations automatiques de Room (`AutoMigration` : pratiques pour ajouter une colonne, mais opaques pour un renommage ou une suppression) ; migration destructive (interdite par B.3) ; sauvegarde `.finbud` automatique avant migration au lieu d'une copie (plus lente, et demanderait un mot de passe) ; copie seulement « si la base est grosse » (règle de plus, aucun gain réel).
+- **Conséquences** :
+  - Toute modification de la base passe par : nouveau numéro, migration écrite, test depuis toutes les versions, nouveau fichier d'exemple `.finbud`.
+  - L'espace libre doit permettre une copie de la base avant la mise à niveau (message clair sinon) ; étape 3.
+  - Les fichiers d'exemple et les schémas ne sont **jamais** modifiés après coup.
+- **Preuves** : 12 tests PC + 4 tests Pixel (migration de 10 000 dépenses chiffrées, panne, mauvaise clé, base d'une version future, arrêt en pleine migration, exemple v1 relu) ; mise à niveau réelle de la base de l'utilisateur validée au doigt ; 140 tests PC + 73 tests Pixel verts.
+- **À revoir si** : une migration doit transformer beaucoup de données (plusieurs secondes) : prévoir alors un écran d'attente et une reprise.
+
+## DA-012 — Accès à Internet : HTTPS seulement, télémétrie de ML Kit toujours neutralisée
+
+- **Date** : 17/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 17/12, avec deux conditions, voir Conséquences) · **Origine** : spike S3, lot 2 (étiquette `s3-lot-2`). **Complète DA-005** (ne la remplace pas).
+- **Contexte** : jusqu'au spike S3, l'application n'avait **pas** la permission Internet : DA-005 l'avait retirée pour qu'Android bloque d'office les statistiques de ML Kit. Les comptes (`V2_24` J) et le foyer (E) exigent Internet ; la permission est prévue par `V2_06` (« Internet + état du réseau ») et `V2_24` F.
+- **Décision** :
+  1. Permission `INTERNET` ajoutée ; **HTTPS seulement** : aucun trafic en clair (défaut d'Android), aucune configuration réseau qui le rouvrirait ; pas d'épinglage de certificat (`V2_24` F).
+  2. Télémétrie de ML Kit **toujours neutralisée** par le retrait de ses 3 composants d'envoi (`datatransport`, DA-005) : ce retrait devient la protection principale.
+  3. **Preuve par la mesure** : un test sur le téléphone vérifie que **0 octet** est envoyé ou reçu pendant la lecture d'un ticket (compteur réseau de l'application).
+  4. Règle de DA-003 maintenue : toute permission ajoutée par une bibliothèque est examinée. Au lot S3-2, Credential Manager ajoutait `USE_FINGERPRINT` (ancienne permission d'empreinte, remplacée par `USE_BIOMETRIC`) : **retirée**.
+- **Raisons** : besoin prévu et validé (V2_06) ; le retrait des composants d'envoi suffit à empêcher l'envoi des statistiques, et la mesure du trafic le prouve à chaque version au lieu de le supposer.
+- **Alternatives écartées** : garder l'application sans Internet (impossible avec les comptes et le foyer) ; mettre les comptes dans une seconde application ou un processus séparé (complexité sans gain réel) ; épinglage de certificat (écarté par `V2_24` F).
+- **Conséquences** (conditions fixées par l'utilisateur le 17/12) :
+  - Le test « **0 octet envoyé pendant la lecture d'un ticket** » est **rejoué à chaque version** (`V2_24` D.3), comme le contrôle de l'APK.
+  - **À faire avant la vraie application** : effacer la petite base de statistiques que ML Kit range **sur le téléphone** (`databases/com.google.android.datatransport.events`, jamais envoyée puisque les composants d'envoi sont retirés), puis vérifier qu'elle ne revient pas ou reste vide.
+  - Le script `verifier-apk.ps1` autorise `INTERNET` et passe au rouge si le trafic en clair est autorisé ou si une configuration réseau apparaît.
+- **Preuves** : contrôle de l'APK vert (permissions attendues seulement, pas de trafic en clair, aucun composant `datatransport`) ; tests Pixel « aucun envoi réseau pendant la lecture » et « composants d'envoi absents » verts avec la permission Internet ; 77 tests Pixel verts.
+- **À revoir si** : une mise à jour de ML Kit ajoute d'autres composants d'envoi (le script et le test le détecteraient), ou si ML Kit est écarté au concours OCR (lot 6b).
+
+## DA-013 — Session du compte chiffrée par une clé du Keystore réservée
+
+- **Date** : 17/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 17/12, avec deux précisions, voir Décision 4 et 5) · **Origine** : spike S3, lot 2 (étiquette `s3-lot-2`).
+- **Contexte** : `V2_24` J.7 : « jeton d'accès court + jeton de renouvellement chiffré (Keystore) ». Par défaut, supabase-kt range la session dans les préférences d'Android **en clair**. Le jeton d'accès se renouvelle en arrière-plan, parfois écran verrouillé ; le serveur refuse un ancien jeton de renouvellement.
+- **Décision** :
+  1. La session (jetons + heure d'expiration) est rangée dans un **fichier privé chiffré en AES-256-GCM** (même forme que les enveloppes du lot S1-3 : version, IV neuf, sceau), à la place du rangement par défaut de supabase-kt.
+  2. Clé : **une clé du Keystore réservée à la session** (`finbud-session-v1`), dans StrongBox si possible sinon le TEE (DA-002), **sans empreinte ni déverrouillage exigés**, pour que le renouvellement en arrière-plan puisse ranger le nouveau jeton (un jeton non rangé ferait perdre la session).
+  3. Fichier abîmé ou clé disparue (réinstallation) : session effacée, l'utilisateur se reconnecte.
+  4. **Déconnexion (J.5) et suppression du compte (J.4)** : la session est **révoquée côté serveur**, le fichier est effacé **et la clé de session est détruite** dans le Keystore. Une copie éventuelle du fichier ne peut alors plus être ouverte.
+  5. **Portée** : cette clé ne protège **que la session** (l'accès au compte en ligne), **jamais les données** : dépenses, photos et clés des foyers restent sous les clés des niveaux **Appareil et Coffre** (DA-001, DA-002, DA-008). Elle ne remplace pas l'ouverture quotidienne par code ou empreinte (J.1).
+- **Raisons** : jetons illisibles hors du téléphone, même si le fichier est copié ; renouvellement fiable en arrière-plan ; aucune donnée personnelle exposée par cet assouplissement (la clé ne garde que la session).
+- **Alternatives écartées** : préférences Android en clair (défaut de supabase-kt, contraire à J.7) ; clé exigeant l'empreinte ou le déverrouillage (renouvellement impossible écran verrouillé → session perdue) ; session dans la base SQLCipher (la base est fermée quand l'application est verrouillée) ; EncryptedSharedPreferences (bibliothèque abandonnée par Google).
+- **Conséquences** : la suppression du compte (étape 3, J.4) devra passer par le même chemin (révocation, fichier, clé) ; la clé et le fichier ne font pas partie de la sauvegarde `.finbud` (on se reconnecte après une restauration).
+- **Preuves** : 7 tests PC (session illisible dans le fichier, IV neuf, fichier abîmé, autre clé, déconnexion qui détruit la clé) ; 4 tests sur le vrai serveur (code à 6 chiffres, session retrouvée après redémarrage, renouvellement rangé chiffré, révocation à la déconnexion, mauvais code et code réutilisé refusés) ; 4 tests Pixel sur le vrai Keystore (clé dans la puce, sans empreinte, détruite à la déconnexion) ; test au doigt validé (8 points).
+- **À revoir si** : plusieurs téléphones par compte (J.6 change), ou si Android propose un rangement de jetons protégé par le système.
+
+---
+
+## DA-014 — Protocole du foyer v1 : registre signé, listes closes, clés du téléphone enveloppées
+
+- **Date** : 17/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 17/12 ; le choix des clés enveloppées avait été validé avant le lot) · **Origine** : spike S3, lot 3 (étiquette `s3-lot-3`).
+- **Contexte** : `V2_24` E.5 demande un foyer chiffré de bout en bout avec des briques standard (X25519, HKDF, AES-256-GCM, Ed25519), une invitation à deux moitiés, des enveloppes versionnées « v1 », une nouvelle clé à chaque départ, et reconnaît le risque d'un protocole assemblé (« spécification écrite, cas de référence, spike dédié, revue indépendante »). Menace retenue : un **serveur malveillant** qui peut mentir sur tout ce qu'il renvoie.
+- **Décision** : adopter la spécification `protocole/PROTOCOLE_FOYER_V1.md` du dépôt des spikes (copie dans `docs/`) :
+  1. **Identité du téléphone** : deux paires de clés (X25519 pour recevoir, Ed25519 pour signer) **créées par le code**, les clés privées **enveloppées par une clé du Keystore** (AES-GCM, DA-002) dans la base chiffrée, et **incluses dans `.finbud`**. *Écart avec E.5 (« clé privée dans le Keystore ») : le Keystore ne connaît Curve25519 que depuis Android 13 et pas partout (minSdk 31), le Secure Enclave d'iPhone pas du tout, et une clé enfermée dans le Keystore ne pourrait pas aller dans `.finbud` (B.4).*
+  2. **Invitation à deux moitiés** : lien `finbud://rejoindre#…` (jeton pour le serveur, qui n'en garde que l'empreinte ; secret jamais envoyé ; empreinte du cadenas de l'inviteur). La « signature du cadenas de l'invité par la moitié secrète » est une **preuve HMAC-SHA256** que vérifie le téléphone de l'inviteur.
+  3. **Registre du foyer** : la liste des membres et de leurs cadenas est **signée par un membre et chaînée** version après version ; chaque téléphone vérifie chaque version à partir de la dernière acceptée. Le cadenas d'un proche vient toujours du registre, jamais directement du serveur.
+  4. **Liste close au départ** : la version qui retire un membre contient la liste signée de ses dépenses (identifiant, version). Les restants acceptent exactement celles-là : le partant, qui garde l'ancienne clé, ne peut plus rien ajouter ni modifier, et tous les restants voient les mêmes dépenses.
+  5. **Nouvelle clé de foyer** à chaque départ : créée par le signataire du retrait ; pour un départ volontaire, par le membre restant au plus petit identifiant (le partant ne doit pas la connaître).
+  6. **Dépense** : chiffrée (clé tirée de la clé du foyer et de l'identifiant de la dépense) et signée par l'auteur ; l'en-tête signé recopie les colonnes visibles du serveur. Version qui augmente, pierre tombale définitive, ordre de livraison indifférent.
+  7. Format binaire canonique, une étiquette par usage de signature, cas de référence `protocole/vecteurs-foyer-v1.json` à ne changer qu'avec une nouvelle version du protocole.
+- **Raisons** : seul le registre signé empêche le serveur d'ajouter ou de retirer un membre en douce ; la liste close concilie « le partant ne peut plus écrire » et « aucune dépense légitime perdue » ; les clés enveloppées rendent possibles la sauvegarde `.finbud`, Android 12 et l'iPhone.
+- **Alternatives écartées** : MLS (déjà écarté en E.5) ; clés privées dans le Keystore (voir 1) ; faire confiance à la table `membres` du serveur (le serveur pourrait ajouter un membre à lui) ; refuser toute dépense d'un ancien membre (un téléphone en retard perdrait des dépenses légitimes, soldes différents d'un téléphone à l'autre) ; accepter toute dépense signée par un ancien membre (il pourrait en fabriquer après son départ).
+- **Conséquences** : au lot S3-4, ajouter au serveur une table du registre (une ligne par foyer et version, unique) ; les clés privées enveloppées entrent dans le format de sauvegarde (DA-009/DA-010, à prévoir à l'étape 3). Points ouverts (spécification §10) : le serveur peut encore cacher des données (refus de service) ; un nouvel arrivant lit l'historique depuis le dernier départ seulement (à trancher avec les écrans 8.1c) ; pas de confidentialité persistante au sein d'une même clé ; Android 12 à vérifier au lot S3-4 (repli BouncyCastle) ; **revue indépendante avant la vraie application (bloc F)**.
+- **Preuves** : 6 tests contre les exemples officiels des normes (RFC 7748, 8032, 5869, 4231, FIPS 180) ; 7 tests de la vie d'un foyer avec un serveur honnête, sans aucune alerte ; **17 attaques d'un serveur malveillant, toutes détectées** ; 2 tests des cas de référence. Total PC : 179/179.
+- **À revoir si** : la revue indépendante (bloc F) le demande, si l'historique complet doit être donné aux nouveaux arrivants, ou si plusieurs téléphones par compte (J.6) deviennent possibles.
+
+---
+
+## DA-015 — Foyer sur le vrai serveur : X25519 et Ed25519 par BouncyCastle, registre publié avec l'état des membres
+
+- **Date** : 18/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 18/12) · **Origine** : spike S3, lot 4 (étiquette `s3-lot-4`).
+- **Contexte** : la spécification du foyer (§10.6 et §10.7) laissait au lot S3-4 la table du registre sur le serveur et la vérification de X25519 / Ed25519 sur Android 12 (minSdk 31). Mesure faite sur l'émulateur Android 12 : le système n'offre que l'accord de clé X25519 (« XDH »), **sans création ni lecture de clé**, et **pas Ed25519** ; Android 17 (Pixel) offre les deux. DA-007 et le catalogue des versions réservaient jusqu'ici BouncyCastle à Argon2id.
+- **Décision** :
+  1. **X25519 et Ed25519 passent toujours par BouncyCastle** (1.87, déjà présent), sur Android **et** sur le PC, quelle que soit la version d'Android : une **instance** donnée directement à `cryptography-kotlin`, **sans l'inscrire** dans le système (sur Android, « BC » désigne une version réduite livrée avec le système, qu'il ne faut pas remplacer). SHA-256, HMAC, HKDF et AES-GCM restent ceux du système. iOS : CryptoKit (plus tard), mêmes cas de référence.
+  2. **Table du registre** : une ligne par (foyer, version), **versions sans trou**, publiée par un membre actif en son nom, jamais modifiée ni effacée. Lecture par les membres invités et actifs ; un membre **parti** lit les versions publiées **jusqu'à son départ** (dont celle qui le retire), jamais les suivantes.
+  3. **Publication et état des membres ensemble** : la fonction `publier_registre` publie la version et fait passer les entrants « invité → actif » et les partants « → parti » **en une seule opération**, avec les **droits de l'appelant** (toutes les règles d'accès s'appliquent). L'état des membres du serveur ne sert qu'aux règles d'accès ; les téléphones ne croient que le registre signé.
+  4. **État du foyer sur le téléphone** (registres, clés des foyers, invitations en cours, dépenses) rangé **avec les clés privées du téléphone**, enveloppé par une clé du Keystore de **niveau Appareil** (téléphone déverrouillé). Spike : un fichier privé ; vraie application : la base chiffrée.
+- **Raisons** :
+  1. Un seul chemin de calcul, identique sur toutes les versions d'Android et sur le PC, testé partout (les cas de référence du lot S3-3 n'ont pas changé) ; pas de bascule « système ou BouncyCastle » selon le téléphone, qui doublerait les cas à tester. BouncyCastle fait ces calculs en Java pur, conçus pour durer le même temps quelle que soit la clé ; coût négligeable (quelques millisecondes par opération).
+  2. Sans versions sans trou, un membre pourrait occuper une version lointaine ; avec la table unique, deux membres simultanés se départagent simplement (le second recommence).
+  3. Un membre parti doit pouvoir constater qu'il est retiré, mais ne doit pas apprendre qui entre après lui.
+  4. Une seule opération : jamais d'invité inscrit dans le registre mais encore bloqué par le serveur (ou l'inverse) après une coupure du réseau.
+- **Alternatives écartées** : fournisseur du système quand il existe et BouncyCastle sinon (deux chemins, voir 1) ; inscrire BouncyCastle dans le système (conflit avec la version réduite d'Android) ; bibliothèque native (libsodium, déjà écartée en B.8) ; état des membres mis à jour par un second appel (incohérent après une coupure) ; fonction avec droits élevés pour la publication (il faudrait réécrire tous les contrôles à la main).
+- **Conséquences** : le catalogue des versions mentionne BouncyCastle pour Argon2id **et** les courbes ; si `cryptography-kotlin` gagne un jour un calcul fiable de ces courbes sur Android 12, on pourra s'en passer (les cas de référence le vérifieront). Un membre actif peut encore occuper la version suivante du registre avec des octets invalides (refus de service par un membre, pas par le serveur) : à examiner à la revue (bloc F). Au lot S3-5 : voir si la synchronisation en arrière-plan doit lire l'état **écran verrouillé** (la clé de niveau Appareil l'interdit).
+- **Preuves** : 5/5 sur l'émulateur Android 12 et 5/5 sur le Pixel (RFC 7748, RFC 8032, cadenas piégé, registre, enveloppes) ; 16 tests sur le vrai serveur dont un parcours de bout en bout à trois téléphones (registre concurrent refusé, membre parti qui ne lit que jusqu'à son départ, tiers refusé, contenu brut du serveur sans aucune trace des libellés ni des montants) ; 180 tests PC, 82 tests Pixel ; test au doigt Pixel + émulateur validé.
+- **À revoir si** : la revue indépendante (bloc F) le demande ; plusieurs téléphones par compte (J.6) ; la synchronisation en arrière-plan exige une autre clé (lot S3-5).
+
+---
+
+## DA-016 — Réveil vide FCM : contenu constant, jetons visibles du seul serveur, copie sans clé écran verrouillé
+
+- **Date** : 18/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 19/12, après le test au doigt) · **Origine** : spike S3, lot 5 (étiquette `s3-lot-5`).
+- **Contexte** : `V2_24` E.1 : « réveil vide » FCM (méthode Signal), Firebase activé seulement pour les membres d'un foyer, filet de sécurité par la synchronisation à l'ouverture ; objectif du spike : réveil en **moins d'une minute**. DA-015 laissait ouverte la question de l'**écran verrouillé** : l'état du foyer et les clés privées du téléphone sont sous une clé de niveau Appareil, inutilisable tant que le téléphone est verrouillé.
+- **Décision** :
+  1. **Message constant** : chaque réveil est le même message de données `{"v":"1"}`, en priorité haute, durée de vie 1 h, regroupé (`collapse_key`) ; **ni foyer, ni auteur, ni montant**. Le téléphone réveillé va lui-même chercher les données chiffrées et les vérifie comme d'habitude. Tout autre message FCM est ignoré.
+  2. **Envoi par le serveur** : après une écriture (dépense, registre, demande pour rejoindre), le téléphone appelle la fonction du serveur `reveil-foyer` **avec sa session**. La base décide qui réveiller (`jetons_a_reveiller`, avec les droits de l'appelant) : les **autres** membres invités ou actifs ; un membre parti prévient encore les autres **pendant 5 minutes** ; au plus **30 réveils par minute** et par compte. Seule la fonction connaît la clé du compte de service Firebase (`finbud-envoi-fcm`, un seul rôle : « Firebase Cloud Messaging API Admin »), rangée dans les secrets de Supabase. Journaux : des nombres seulement.
+  3. **Jetons FCM** : un par compte (J.6), dans `jetons_notification` ; **chacun ne lit et ne change que le sien**, aucun téléphone ne voit le jeton d'un autre (seule la fonction, par la base). Effacé avec le compte.
+  4. **Firebase seulement pour les membres d'un foyer** : aucun jeton automatique (`auto_init` désactivé) ; le jeton est demandé et publié quand le compte est membre ou invité d'un foyer, **effacé du serveur et de Firebase** quand il ne l'est plus et à la déconnexion (avant la révocation de la session). Seul Cloud Messaging est inclus (ni Analytics, ni Crashlytics) ; configuration lue dans `google-services.json` **sans le plugin google-services** ; canal de statistiques « datatransport » retiré comme pour ML Kit (DA-012) ; permission d'afficher des notifications retirée tant qu'aucune n'est affichée. Permissions : `com.google.android.c2dm.permission.RECEIVE` (recevoir FCM, « Notifications du foyer » de V2_06) et **`WAKE_LOCK`** (retirée au lot 4 par DA-003, **de nouveau gardée** : c'est le réglage d'origine de Firebase, qui ne garde le téléphone éveillé que le temps de traiter le message ; permission « normale », sans fenêtre).
+  5. **Écran verrouillé** : le téléphone réveillé **ne déchiffre rien**. Il copie **en mémoire** ce que le serveur montre (registres signés, clés du foyer enveloppées pour lui, dépenses chiffrées) avec sa session (clé SESSION, DA-013) ; au **déverrouillage**, la synchronisation lit cette copie **une seule fois** et la vérifie comme le serveur (une copie trafiquée est refusée). Application fermée avant le déverrouillage : copie perdue, synchronisation à l'ouverture. La clé de niveau Appareil **n'est pas assouplie**.
+  6. **Filet de sécurité** : synchronisation de tous les foyers à l'ouverture et à **chaque retour** dans l'application (téléphone déverrouillé), quel que soit le sort du réveil.
+- **Raisons** : Google ne voit qu'un téléphone réveillé, jamais un contenu, un foyer ou un auteur ; un membre ne peut pas viser un téléphone hors de ses foyers ni vider la batterie des autres ; les données restent sous les clés existantes ; la copie économise le réseau au déverrouillage sans rien affaiblir (elle ne vaut pas plus que le serveur, supposé malveillant).
+- **Alternatives écartées** : notification FCM avec contenu, même chiffré (métadonnées et taille visibles de Google, `V2_24` E.1) ; envoi direct de téléphone à téléphone (la clé du compte de service serait dans l'application) ; jetons des autres membres lisibles par les membres (un membre pourrait réveiller hors de l'application) ; clé de l'état du foyer utilisable écran verrouillé (affaiblit DA-014 / DA-015 pour un gain de quelques secondes) ; copie écrite sur le disque (métadonnées sur le téléphone hors de la base chiffrée) ; plugin google-services (ajoute d'office d'autres réglages de Firebase).
+- **Conséquences** : un **nouveau service tiers** reçoit des métadonnées (jeton, heure des réveils) : à mentionner dans la politique de confidentialité (bloc RGPD) ; la vraie application affichera elle-même la notification (montants masqués écran verrouillé, `V2_24` E.1) et demandera alors la permission d'afficher des notifications ; à l'étape 3, la copie écran verrouillé passe dans le module `sync`. Si l'utilisateur **coupe les données en arrière-plan** de FinBud, le réveil arrive mais rien ne se télécharge en données mobiles (constaté au test) : seul le filet rattrape ; prévoir un message dans les écrans du foyer. L'utilité réelle de `WAKE_LOCK` reste à mesurer (essai sans elle, données en arrière-plan actives) ; si elle s'avère inutile, la retirer de nouveau.
+- **Preuves** : 3 tests PC de la copie écran verrouillé (synchronisation sans réseau depuis la copie, copie trafiquée refusée, copie servie une seule fois) ; 6 tests sur le vrai serveur (chacun ne voit que son jeton, seul un membre obtient les jetons des autres, la fonction obtient l'accès Google et parle à FCM, membre parti pendant 5 min puis plus, limite de 30 par minute) ; 2 tests Pixel (configuration sans jeton automatique, jeton à la demande puis effacé) ; contrôle de l'APK vert ; totaux 183 PC, 22 serveur, 84 Pixel. **Test au doigt validé par l'utilisateur** (Pixel + émulateur Android 17) : réveil reçu en **0,02 à 1,6 s**, toujours en priorité haute ; écran allumé : synchronisé en 0,2 à 0,8 s ; **veille profonde** : copie de 2 foyers en 3,7 s, dépense présente au déverrouillage ; **application fermée** : redémarrée par FCM, dépense rangée en 5,8 s avant la réouverture ; après déconnexion : jeton effacé, aucun réveil ; aucune alerte du protocole.
+- **À revoir si** : le délai dépasse une minute en usage réel (mise en veille d'Android, priorité abaissée par FCM) ; plusieurs téléphones par compte (J.6) ; une solution de réveil sans Google devient nécessaire (téléphones sans Google Play services).
+
+---
+
+## DA-017 — Arrondi des moitiés et répartition d'un montant
+
+- **Date** : 21/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 21/12) · **Origine** : étape 3, lot 1 (module `core:money`).
+- **Contexte** : `V2_24` C.3 fixe : centimes entiers, **arrondi au centime le plus proche, demi vers le haut** (10,005 → 10,01), **centime restant d'une répartition au payeur**. Deux cas ne sont pas précisés : (1) la moitié exacte d'un montant **négatif** (remboursement, solde à rendre) ; (2) ce que devient une part quand l'arrondi la ferait dépasser la part exacte (0,05 € à deux : 2,5 centimes chacun).
+- **Décision** :
+  1. **Une moitié exacte s'éloigne de zéro** : 10,005 → 10,01 et −10,005 → −10,01 (c'est la règle « HALF_UP » des calculs comptables).
+  2. **Répartition** : chaque personne **autre que le payeur** doit sa part exacte, **centimes en trop retirés** (jamais un centime de plus que sa part) ; le **payeur prend le reste**. La somme des parts est toujours exactement le total. Exemples : 10,00 € en trois, payé par A → A 3,34 €, B 3,33 €, C 3,33 € ; 0,05 € à deux → l'autre doit 0,02 €, le payeur supporte 0,03 €.
+- **Raisons** : un remboursement est exactement l'opposé de la dépense (pas d'écart d'un centime selon le signe) ; la personne qui n'a pas payé ne se voit jamais compter plus que sa part, ce qui est le sens de « centime restant au payeur ».
+- **Alternatives écartées** : moitié toujours vers le nombre le plus grand (−10,005 → −10,00 : un remboursement et sa dépense ne s'annulent plus) ; arrondi « bancaire » vers le chiffre pair (non demandé, moins intuitif) ; arrondir chaque part au plus proche puis corriger sur le payeur (0,05 € à deux : l'autre devrait 0,03 €, plus que sa part).
+- **Conséquences** : **vérifié avec `V2_13` le 21/12** : `V2_13` impose les centimes entiers et l'arrondi au centime le plus proche, sans préciser le cas négatif ni le partage du centime restant : aucune contradiction, cette fiche le complète. Les tests de l'étape 4 (exemple 690,68 € · 89,58 € · 45 %) la confirmeront ; en cas d'écart, `V2_13` l'emporte et une nouvelle fiche remplacera celle-ci.
+- **Preuves** : 20 000 divisions tirées au hasard identiques au calcul de référence de Java (précision illimitée) ; 20 000 répartitions au hasard (1 à 6 personnes, montants positifs et négatifs) : somme toujours exacte, chaque part à moins d'un centime de l'exact et jamais au-dessus ; exemples du journal retrouvés (171,65 € ; 51,50 € ; 57,22 € par jour).
+
+## DA-018 — Identifiant de l'application : `app.finbud`
+
+- **Date** : 21/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 21/12) · **Origine** : étape 3, lot 1 (module `app-android`).
+- **Contexte** : chaque application Android a un identifiant unique. **Une fois publiée sur Google Play, il ne peut plus jamais changer** (le changer = publier une autre application, sans les utilisateurs ni les avis). Il sert aussi à déclarer l'application chez Google (connexion Google, notifications) à l'étape 9. Les spikes utilisaient `app.finbud.spike`.
+- **Décision** : identifiant **`app.finbud`** pour la version publiée ; la version de développement s'appelle **`app.finbud.dev`** (installable à côté de la version publiée sur le même téléphone, données séparées).
+- **Raisons** : court, lisible, dans la continuité des spikes ; la convention « nom de domaine à l'envers » n'oblige pas à posséder le domaine `finbud.app` ; aucune autre application de Google Play ne peut utiliser le même identifiant (vérifié par la Play Console au premier envoi).
+- **Alternatives écartées** : `com.finbud.app`, `fr.finbud` (rien de mieux, plus long) ; un identifiant au nom de la micro-entreprise (lierait l'application à une structure qui peut changer).
+- **Conséquences** : à vérifier dans la Play Console au moment de créer la fiche (janvier 2027, point 39) : si l'identifiant est déjà pris, nouvelle fiche avant tout envoi. Les noms des paquets de code (`app.finbud.core.money`…) peuvent changer plus tard sans conséquence.
+- **Preuves** : manifeste final vérifié pour les deux variantes ; application installée sous `app.finbud.dev`.
+
+## DA-019 — detekt 2.0 (alpha) au lieu de la version stable 1.23
+
+- **Date** : 21/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 21/12) · **Origine** : étape 3, lot 1.
+- **Contexte** : `V2_24` C.9 et `V2_06` §9 prévoient detekt (analyse du code) à chaque envoi. La dernière version **stable**, 1.23.8, date du **21/02/2025** et a été construite pour Kotlin 2.0.21. Essayée sur le projet : elle **plante** dès le départ, car elle ne sait pas lire le numéro de version du Java 25 d'Android Studio (« 25.0.4.1 »). La version **2.0.0-alpha.8** (11/12/2026) a été construite avec **Kotlin 2.5.0**, exactement notre version.
+- **Décision** : utiliser **detekt 2.0.0-alpha.8**, règles par défaut + réglages `config/detekt/detekt.yml` (chaque écart justifié), bloquant dans `check`. Passer à la 2.0.0 stable dès sa sortie.
+- **Raisons** : seule version compatible avec notre Kotlin et notre Java ; elle lit la syntaxe Kotlin récente que la 1.23 ne connaît pas ; une version « alpha » d'un outil de **vérification** ne part pas dans l'application (aucun risque pour les utilisateurs).
+- **Alternatives écartées** : detekt 1.23.8 lancé avec un Java 17 à part (un Java de plus à installer et tenir à jour, et un analyseur Kotlin 2.0 qui comprend mal le code Kotlin 2.5) ; se passer de detekt (perte d'une protection prévue par `V2_06`).
+- **Conséquences** : entre deux versions alpha, des noms de règles ou de réglages peuvent changer : chaque montée de version passe par une branche et une CI verte. Les règles maison ne sont **pas** écrites comme règles detekt (voir DA-020).
+- **Preuves** : detekt vert sur tout le projet ; un « nombre magique » glissé volontairement dans le noyau est détecté et fait échouer la construction.
+
+## DA-020 — Contrôles maison en tâches Gradle testées
+
+- **Date** : 21/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 21/12) · **Origine** : étape 3, lot 1 (dossier `build-logic`).
+- **Contexte** : `V2_24` C.1 veut des couches « impossibles à compiler » si on les mélange, C.3 une règle **bloquante** « aucun nombre à virgule pour l'argent », et DA-003 / DA-012 un contrôle des permissions à chaque construction. Dans les spikes, ce dernier contrôle était un script PowerShell (`verifier-apk.ps1`), qui **ne tourne pas** dans la CI GitHub (Linux).
+- **Décision** : trois contrôles écrits en Kotlin dans `build-logic`, **chacun avec ses tests**, reliés à `./gradlew check` (identiques sur le PC et dans la CI) :
+  1. **Couches** (`CouchesFinBud`) : toute dépendance interdite entre modules arrête la construction avec un message en français.
+  2. **Argent sans virgule** (`verifierArgentSansVirgule`, modules du noyau) : refuse `Double`, `Float`, `toDouble()`, `1.5`, `2f`, `1e3`…, hors commentaires et textes.
+  3. **Manifeste final** (`verifierManifesteDebug` / `Release`) : Android 12 minimum, cible 37, **seulement les permissions de `app-android/permissions-autorisees.txt`** (chacune justifiée), sauvegarde d'Android coupée, règles d'extraction présentes, aucun trafic en clair.
+- **Raisons** : fonctionne partout (Windows et Linux) ; le manifeste contrôlé est celui qui part réellement dans l'APK, bibliothèques comprises ; une règle detekt maison dépendrait d'une API encore en alpha (DA-019).
+- **Alternatives écartées** : garder le script PowerShell (Windows seulement) ; règles detekt maison (à réécrire à chaque alpha) ; outil tiers de règles d'architecture (une dépendance de plus).
+- **Limites** : la règle « argent » lit le texte du code : un nombre à virgule obtenu sans être écrit (résultat d'une fonction d'une autre bibliothèque) lui échappe ; les tests et la revue la complètent. Les tailles de l'APK seront mesurées à part.
+- **Preuves** : 23 tests des contrôles ; 7 fautes glissées volontairement, toutes détectées (nombre à virgule, dépendance noyau → données, permission `READ_CONTACTS`, `allowBackup="true"`, nombre magique, couverture à 85 %, mise en forme).

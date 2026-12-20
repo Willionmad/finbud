@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manifeste de FinBud.
+  - Permissions : aucune au lot 1 ; chacune sera ajoutée et justifiée dans permissions-autorisees.txt (DA-003).
+  - Sauvegarde automatique d'Android désactivée, vers le nuage comme d'un téléphone à l'autre (V2_24 B.5).
+  - Contrôlé à chaque construction par la tâche verifierManifeste.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:name=".FinBudApplication"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/regles_extraction"
+        android:label="@string/nom_app"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

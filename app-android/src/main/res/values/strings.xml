@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Textes en FRANÇAIS : langue par défaut (A47 : langue du téléphone si prise en charge, sinon français).
+  Aucun texte en dur dans le code : tout passe par ces fichiers (V2_24 C.7).
+  Les textes des écrans passeront dans les ressources communes de Compose Multiplatform au lot 3.
+-->
+<resources>
+    <string name="nom_app" translatable="false">FinBud</string>
+    <string name="accueil_provisoire_titre">Les fondations sont posées</string>
+    <string name="accueil_provisoire_detail">FinBud se construit, brique par brique.</string>
+    <string name="accueil_provisoire_version">Version %1$s</string>
+    <string name="accueil_provisoire_exemple">Exemple de montant : %1$s</string>
+</resources>

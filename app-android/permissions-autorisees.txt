@@ -1,0 +1,7 @@
+# Permissions autorisées dans l'APK de FinBud (V2_06 §8, DA-003).
+# Une permission par ligne, avec sa raison et la décision qui l'autorise.
+# Toute permission absente de cette liste fait échouer la construction (tâche verifierManifeste).
+#
+# Étape 3, lot 1 : AUCUNE permission. Elles arriveront une par une, chacune examinée :
+#   USE_BIOMETRIC (lot 5, DA-001), CAMERA (étape 8), INTERNET et ACCESS_NETWORK_STATE (étape 9, DA-012),
+#   RECEIVE_BOOT_COMPLETED (rappels), POST_NOTIFICATIONS (étape 10), WAKE_LOCK (à confirmer, étape 10).
