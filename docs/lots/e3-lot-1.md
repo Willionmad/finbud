@@ -45,6 +45,18 @@ couverture tombée à 85 %, du code mal mis en forme.
 - **DA-019** : detekt 2.0 alpha (la version stable plante avec notre Java).
 - **DA-020** : contrôles maison écrits en tâches Gradle testées (marchent sur le PC et dans la CI).
 
+## Problèmes rencontrés
+
+| Problème | Solution |
+|---|---|
+| detekt 1.23.8 plante avec le Java 25 d'Android Studio | detekt 2.0 alpha, construite pour Kotlin 2.5.0 (DA-019) |
+| Première CI rouge : « ./gradlew: Permission denied » (Windows ne garde pas le droit « exécutable », Linux en a besoin) | Droit ajouté dans Git (`git update-index --chmod=+x gradlew`) ; CI verte |
+| Sur le Pixel, l'heure et la batterie sont blanches sur fond clair | Sera corrigé au lot 2 avec les vrais thèmes jour et nuit |
+
+## Vérifié sur le Pixel
+
+Application installée (`app.finbud.dev`, version 0.1.0-dev), ouverte en français (téléphone en fr-FR), aucune permission demandée.
+
 ## Ce qui n'est pas fait (et pourquoi)
 
 - **Vérification des empreintes des dépendances** (`V2_24` C.9) : délicate (certains fichiers d'Android diffèrent
