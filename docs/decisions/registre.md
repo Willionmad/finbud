@@ -28,6 +28,9 @@
 | DA-018 | Identifiant de l'application : `app.finbud` (version de développement `app.finbud.dev`) | 21/12/2026 | Acceptée |
 | DA-019 | detekt 2.0 (alpha) au lieu de la version stable 1.23 | 21/12/2026 | Acceptée |
 | DA-020 | Contrôles maison en tâches Gradle testées (couches, argent sans virgule, manifeste) | 21/12/2026 | Acceptée |
+| DA-021 | Jetons du design system : une seule source JSON, code généré, contrastes vérifiés à chaque construction | 30/12/2026 | Acceptée |
+| DA-022 | Police Inter 4.1 variable embarquée, chiffres tabulaires sur tous les styles | 30/12/2026 | Acceptée |
+| DA-023 | Captures de référence : Roborazzi sur Robolectric, images dans Git, seuil de 0,1 % | 30/12/2026 | Acceptée |
 
 ---
 
@@ -421,3 +424,41 @@
 - **Alternatives écartées** : garder le script PowerShell (Windows seulement) ; règles detekt maison (à réécrire à chaque alpha) ; outil tiers de règles d'architecture (une dépendance de plus).
 - **Limites** : la règle « argent » lit le texte du code : un nombre à virgule obtenu sans être écrit (résultat d'une fonction d'une autre bibliothèque) lui échappe ; les tests et la revue la complètent. Les tailles de l'APK seront mesurées à part.
 - **Preuves** : 23 tests des contrôles ; 7 fautes glissées volontairement, toutes détectées (nombre à virgule, dépendance noyau → données, permission `READ_CONTACTS`, `allowBackup="true"`, nombre magique, couverture à 85 %, mise en forme).
+
+## DA-021 — Jetons du design system : une seule source JSON, code généré, contrastes vérifiés
+
+- **Date** : 30/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 3, lot 2 (module `designsystem`).
+- **Contexte** : `V2_03` v4 définit les couleurs, textes, rayons et tailles de FinBud, en **4 modes** (Clair, Sombre, et leur version daltonien, US-PAR-10). Le lot demande une **source unique**, et `V2_03` §2 des contrastes **AA** (4,5:1 pour le texte, 3:1 pour les graphismes). Recopier les valeurs à la main dans le code, c'est risquer qu'une couleur change à un endroit et pas à l'autre, et qu'un contraste devienne insuffisant sans que personne ne le voie.
+- **Décision** :
+  1. Tous les jetons dans **un seul fichier** : `designsystem/jetons/jetons-finbud.json` (34 couleurs avec leur rôle, surcharges daltonien d'Okabe et Ito, 16 styles de texte, 5 rayons, 15 tailles).
+  2. Le même fichier liste les **exigences de contraste** (34 paires « devant / derrière / minimum / usage »).
+  3. La tâche Gradle `genererJetons` (dans `build-logic`, testée) **calcule les 136 contrastes** (34 × 4 modes) selon la formule WCAG ; **un seul échec arrête la construction** avec la liste des paires fautives ; sinon elle écrit le code Kotlin (`JetonsFinBud.kt`) et un rapport (`designsystem/build/rapports/contrastes.txt`).
+  4. Le code des écrans n'utilise que ce code généré (`FinBud.couleurs.texte`…), jamais une couleur écrite à la main.
+- **Raisons** : impossible d'oublier un mode ou de livrer un contraste insuffisant ; le rapport sert de preuve d'accessibilité ; le JSON se relit facilement et pourra alimenter plus tard d'autres outils (iOS, site).
+- **Alternatives écartées** : couleurs écrites directement en Kotlin (aucun contrôle de contraste) ; outil tiers de jetons, Style Dictionary par exemple (Node.js à installer, pour un besoin simple) ; contrôle de contraste dans un test seulement (on peut lancer `assembleDebug` sans les tests, alors que le code généré, lui, est indispensable à la construction).
+- **Conséquences** : changer une couleur = changer le JSON, puis réenregistrer les captures (DA-023). Le ratio affiché est **tronqué** (4,49 n'est jamais arrondi à 4,5). La couleur de démarrage de la fenêtre (`app-android/src/main/res/values*/couleurs.xml`) est une copie, contrôlée par un test.
+- **Preuves** : 136 contrastes conformes ; 9 tests de la tâche (valeurs WCAG de référence, 4 modes, troncature, couleurs transparentes refusées) ; faute volontaire : `texte2` passé à `#A8A29E` → construction arrêtée, 6 contrastes en échec (2,20:1 à 2,52:1) nommés dans le message.
+
+## DA-022 — Police Inter 4.1 variable embarquée, chiffres tabulaires partout
+
+- **Date** : 30/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 3, lot 2.
+- **Contexte** : `V2_03` §3 choisit **Inter** et des chiffres de même largeur pour les montants. Le lot demande la police **dans l'application**, sans téléchargement à l'exécution (aucune connexion vers Google Fonts : privacy-first).
+- **Décision** : intégrer **un seul fichier**, la version « variable » d'Inter 4.1 (`inter_variable.ttf`, 880 Ko, toutes les graisses de 100 à 900), téléchargée depuis le dépôt officiel, empreinte notée dans `designsystem/POLICE_INTER.md`, licence OFL jointe. L'option **`tnum`** (chiffres tabulaires) est activée sur **tous** les styles de texte, pas seulement sur ceux des montants.
+- **Raisons** : un fichier variable pèse moins que 5 fichiers séparés (400, 500, 700, 800…) ; `tnum` partout évite d'oublier un montant écrit dans un texte ordinaire (« Soit 89,58 € / jour ») ; Inter est sous licence OFL, compatible avec une application payante.
+- **Alternatives écartées** : polices téléchargeables de Google (connexion à Google au premier lancement) ; 5 fichiers statiques (plus lourd) ; `tnum` seulement sur les styles « montant » (risque d'oubli, sans gain visible pour le texte courant).
+- **Conséquences** : l'APK grossit d'environ 880 Ko ; l'écran « Licences » des Réglages devra afficher la licence OFL ; une mise à jour de la police suit la procédure de `POLICE_INTER.md`.
+- **Preuves** : `TypographieTest` : « 1 111,11 € », « 8 888,88 € » et « 0 000,00 € » ont exactement la même largeur dans 6 styles, et des largeurs différentes sans `tnum` (preuve que le test sait échouer) ; planche de 24 captures relue.
+
+## DA-023 — Captures de référence : Roborazzi sur Robolectric, images dans Git
+
+- **Date** : 30/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 3, lot 2.
+- **Contexte** : le lot demande des captures de chaque composant dans les 4 modes, à 360 et 412 dp, avec le texte grossi de ×1 à ×2, et qu'un changement involontaire d'apparence soit détecté. `V2_24` C.8 prévoit Roborazzi.
+- **Décision** :
+  1. **Roborazzi 1.85** sur **Robolectric 4.18** (un faux Android qui tourne sur le PC et dans la CI, rendu graphique réel « NATIVE », Android 16 / SDK 36), dans les tests `androidHostTest` du module `designsystem`.
+  2. 10 planches × 24 configurations (4 modes × 2 largeurs × 3 tailles de texte) = **240 images de référence**, rangées dans `designsystem/captures-de-reference/` **et suivies par Git** (7,7 Mo).
+  3. Par défaut (`./gradlew check`), chaque capture est **comparée** à sa référence : plus de **0,1 %** de pixels différents = test rouge, avec une image de comparaison dans `build/outputs/roborazzi/`. Les références ne se réécrivent qu'à la demande : `-Pfinbud.captures=enregistrer`, puis relecture humaine avant commit.
+  4. Dans le même dossier de tests : un **test des cibles tactiles** (tout élément touchable mesure au moins 48 × 48 dp **dessinés**) et des **tests de sens sans couleur** (zone de santé écrite et lue par TalkBack, état « sélectionné », « activé », signe + des revenus, badge lu avec la cloche).
+- **Raisons** : aucun téléphone ni émulateur nécessaire, donc rapide et identique dans la CI ; les images dans Git montrent chaque changement d'apparence dans la demande de fusion ; le seuil de 0,1 % absorbe les infimes écarts d'anticrénelage sans laisser passer un bouton d'un dp de moins (vu dans les fautes volontaires).
+- **Alternatives écartées** : Paparazzi (moins à jour avec Compose Multiplatform) ; captures sur un émulateur dans la CI (lent, instable) ; images hors de Git (pas de trace de ce qui a changé) ; seuil zéro (faux échecs).
+- **Conséquences** : un changement voulu d'apparence = réenregistrer les captures, les relire, les committer avec le code. **Risque à surveiller** : les références sont enregistrées sous Windows ; si la CI Linux trouve des écarts de rendu, on les enregistrera depuis la CI (nouvelle fiche si besoin). Le test des cibles mesure la taille **dessinée** et non la zone de toucher : Compose agrandit d'office celle-ci à 48 dp, ce qui rendait la première version du test incapable d'échouer.
+- **Preuves** : 18 tests verts (3 typographie, 9 planches, 6 accessibilité) ; fautes volontaires : bouton rond à 47 dp → capture « boutons » rouge et test des cibles rouge (« Retour : 47 × 47 dp, Notifications : 47 × 47 dp ») ; mot « Santé : Sereine » retiré → 3 tests rouges.

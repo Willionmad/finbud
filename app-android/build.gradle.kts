@@ -9,7 +9,7 @@ android {
     namespace = "app.finbud"
 
     defaultConfig {
-        // Identifiant définitif sur Google Play : il ne pourra plus jamais changer (DA-018, proposée).
+        // Identifiant définitif sur Google Play : il ne pourra plus jamais changer (DA-018, acceptée).
         applicationId = "app.finbud"
         versionCode = 1
         versionName = "0.1.0"
@@ -36,6 +36,7 @@ android {
 
 dependencies {
     implementation(projects.core.money)
+    implementation(projects.designsystem)
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.runtime)
     implementation(libs.compose.foundation)
@@ -43,4 +44,5 @@ dependencies {
     implementation(libs.compose.material3)
 
     testImplementation(libs.kotlin.test)
+    testImplementation(libs.junit)
 }

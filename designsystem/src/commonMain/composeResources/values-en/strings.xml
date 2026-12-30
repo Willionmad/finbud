@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Design system texts in English (the whole app switches language, journal A47). -->
+<resources>
+    <string name="mascotte_libelle">Mascot</string>
+    <string name="mascotte_description">Mascot placeholder</string>
+
+    <string name="zone_alerte">Alert</string>
+    <string name="zone_vigilante">Careful</string>
+    <string name="zone_sereine">Calm</string>
+
+    <string name="bandeau_titre">Left to spend</string>
+    <string name="bandeau_sante">Health: %1$s</string>
+    <string name="bandeau_pourcentage">· %1$s of the budget left</string>
+    <string name="bandeau_montant_masque">Amount hidden</string>
+    <string name="bandeau_afficher">Tap the eye to show</string>
+    <string name="bandeau_aujourdhui">Today</string>
+    <string name="bandeau_description_sante">Budget health: %1$s, %2$s of the budget left</string>
+
+    <string name="nature_depense">Expense</string>
+    <string name="nature_revenu">Income</string>
+    <string name="nature_charge">Fixed charge</string>
+
+    <string name="etiquette_partage">SHARED</string>
+    <string name="etiquette_perso">PERSONAL</string>
+
+    <string name="pave_effacer">Delete the last digit</string>
+    <string name="badge_non_lues">%1$s unread</string>
+    <string name="etat_selectionne">Selected</string>
+</resources>

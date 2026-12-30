@@ -15,8 +15,12 @@ metro = "1.6.1" # injection de dépendances (V2_24 C.6), compatible Kotlin 2.5.0
 kover = "0.9.11" # mesure de la couverture des tests
 ktlint-gradle = "15.0.1"
 ktlint = "1.8.0"
-detekt = "2.0.0-alpha.8" # DA-019 (proposée) : seule version qui lit Kotlin 2.5 et Java 25
+detekt = "2.0.0-alpha.8" # DA-019 (acceptée) : seule version qui lit Kotlin 2.5 et Java 25
 junit = "4.13.2"
+# Captures d'écran (lot 2, DA-023) : relevées le 30/12/2026 sur Maven Central et Google Maven.
+roborazzi = "1.85.0"
+robolectric = "4.18.1"
+androidx-compose-test = "1.13.0" # même version que l'androidx Compose tiré par Compose Multiplatform 1.13.0
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
@@ -24,6 +28,12 @@ compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.re
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }
+compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose-multiplatform" }
+roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
+roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4", version.ref = "androidx-compose-test" }
+androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest", version.ref = "androidx-compose-test" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
@@ -52,4 +62,5 @@ detekt = { id = "dev.detekt", version.ref = "detekt" }
 # Règles de construction FinBud (dossier build-logic).
 finbud-kmp-bibliotheque = { id = "finbud.kmp.bibliotheque" }
 finbud-noyau = { id = "finbud.noyau" }
+finbud-designsystem = { id = "finbud.designsystem" }
 finbud-android-application = { id = "finbud.android.application" }

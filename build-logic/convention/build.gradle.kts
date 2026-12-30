@@ -15,13 +15,15 @@ dependencies {
     compileOnly(libs.gradle.detekt)
     compileOnly(libs.gradle.metro)
 
-    // Tests des règles maison (couches, argent sans virgule, manifeste).
+    // Tests des règles maison (couches, argent sans virgule, manifeste, jetons).
     testImplementation(libs.kotlin.test)
     testImplementation(libs.junit)
 }
 
 tasks.test {
     useJUnit()
+    // Un test relit le vrai fichier des jetons : il doit être relancé quand ce fichier change.
+    inputs.file("../../designsystem/jetons/jetons-finbud.json").withPropertyName("jetons")
 }
 
 gradlePlugin {
@@ -33,6 +35,10 @@ gradlePlugin {
         register("noyau") {
             id = "finbud.noyau"
             implementationClass = "app.finbud.buildlogic.NoyauPlugin"
+        }
+        register("designSystem") {
+            id = "finbud.designsystem"
+            implementationClass = "app.finbud.buildlogic.DesignSystemPlugin"
         }
         register("androidApplication") {
             id = "finbud.android.application"
