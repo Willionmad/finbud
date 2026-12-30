@@ -42,7 +42,7 @@ Les documents de conception sont **hors du dépôt**, dans `C:\Users\Willion\fin
 4. Note de lot en français simple + entrées de glossaire (`docs/lots/`).
 5. Toute décision d'architecture = une fiche DA « Proposée » dans `docs/decisions/registre.md`, validée une par une.
 6. Présentation à l'utilisateur ; **après sa validation seulement** : commit sur la branche du lot, envoi sur
-   GitHub, CI verte, fusion dans `main`, étiquette `e3-lot-N`.
+   GitHub (branche `travail/e3-lot-N`), CI verte, fusion dans `main`, étiquette `e3-lot-N`.
 
 ## Commandes utiles
 
@@ -58,5 +58,9 @@ Java : celui d'Android Studio (`JAVA_HOME="C:\Program Files\Android\Android Stud
 ## Méthode
 
 - Reformuler la demande avant d'agir ; questions numérotées avec une recommandation si ambiguïté.
-- Un lot = une branche `e3-lot-N` ; jamais de travail direct sur `main`.
+- Un lot = une branche `travail/e3-lot-N` (à partir du lot 2 ; le lot 1 a utilisé `e3-lot-1`) et, une fois fusionné,
+  une étiquette `e3-lot-N` (une branche et une étiquette du même nom entrent en conflit) ; jamais de travail
+  direct sur `main`.
+- Renovate propose les mises à jour (`renovate.json`) : jamais de fusion automatique ; chaque proposition passe par
+  une CI verte et l'accord de l'utilisateur.
 - Ne jamais mettre de secret dans Git (gitleaks le vérifie dans la CI).

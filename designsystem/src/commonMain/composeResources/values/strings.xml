@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textes propres au design system (français, langue par défaut). Les textes des écrans sont dans les rubriques. -->
+<resources>
+    <string name="mascotte_libelle">Mascotte</string>
+    <string name="mascotte_description">Emplacement de la mascotte</string>
+
+    <string name="zone_alerte">Alerte</string>
+    <string name="zone_vigilante">Vigilante</string>
+    <string name="zone_sereine">Sereine</string>
+
+    <string name="bandeau_titre">Reste à vivre</string>
+    <string name="bandeau_sante">Santé : %1$s</string>
+    <string name="bandeau_pourcentage">· %1$s du budget restant</string>
+    <string name="bandeau_montant_masque">Montant masqué</string>
+    <string name="bandeau_afficher">Touchez l’œil pour afficher</string>
+    <string name="bandeau_aujourdhui">Aujourd’hui</string>
+    <string name="bandeau_description_sante">Santé du budget : %1$s, %2$s du budget restant</string>
+
+    <string name="nature_depense">Dépense</string>
+    <string name="nature_revenu">Revenu</string>
+    <string name="nature_charge">Charge fixe</string>
+
+    <string name="etiquette_partage">PARTAGÉ</string>
+    <string name="etiquette_perso">PERSO</string>
+
+    <string name="pave_effacer">Effacer le dernier chiffre</string>
+    <string name="badge_non_lues">%1$s non lues</string>
+    <string name="etat_selectionne">Sélectionné</string>
+</resources>

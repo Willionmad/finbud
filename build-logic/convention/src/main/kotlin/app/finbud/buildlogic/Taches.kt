@@ -1,14 +1,20 @@
 package app.finbud.buildlogic
 
+import app.finbud.buildlogic.jetons.Contrastes
+import app.finbud.buildlogic.jetons.ErreurJetons
+import app.finbud.buildlogic.jetons.GenerateurKotlin
+import app.finbud.buildlogic.jetons.Jetons
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -41,6 +47,48 @@ abstract class TacheArgentSansVirgule : DefaultTask() {
                     infractions.joinToString("\n"),
             )
         }
+    }
+}
+
+/**
+ * Tâche : lit les jetons de design, mesure les contrastes dans les 4 modes et fabrique le code Kotlin
+ * (voir [Jetons], [Contrastes], [GenerateurKotlin]). Un contraste insuffisant arrête la construction.
+ */
+@CacheableTask
+abstract class TacheGenererJetons : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val source: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val dossierSortie: DirectoryProperty
+
+    @get:OutputFile
+    abstract val rapport: RegularFileProperty
+
+    @TaskAction
+    fun generer() {
+        val jetons =
+            try {
+                Jetons.lire(source.get().asFile.readText())
+            } catch (e: ErreurJetons) {
+                throw GradleException("Fichier des jetons incorrect : ${e.message}", e)
+            }
+        val mesures = Contrastes.mesurer(jetons)
+        val fichierRapport = rapport.get().asFile
+        fichierRapport.parentFile.mkdirs()
+        fichierRapport.writeText(Contrastes.rapport(mesures))
+        val echecs = mesures.filterNot { it.conforme }
+        if (echecs.isNotEmpty()) {
+            throw GradleException(
+                "Contraste insuffisant (WCAG AA, V2_03 §2) :\n" + echecs.joinToString("\n") { "  - ${it.enTexte()}" },
+            )
+        }
+        val dossier = dossierSortie.get().asFile.resolve(GenerateurKotlin.PAQUET.replace('.', '/'))
+        dossierSortie.get().asFile.deleteRecursively()
+        dossier.mkdirs()
+        dossier.resolve(GenerateurKotlin.FICHIER).writeText(GenerateurKotlin.generer(jetons))
+        logger.lifecycle("Jetons : ${jetons.couleurs.size} couleurs, ${mesures.size} contrastes conformes dans les 4 modes.")
     }
 }
 

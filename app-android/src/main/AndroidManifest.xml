@@ -14,7 +14,7 @@
         android:dataExtractionRules="@xml/regles_extraction"
         android:label="@string/nom_app"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@style/Theme.FinBud">
 
         <activity
             android:name=".MainActivity"

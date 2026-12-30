@@ -1,0 +1,59 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Renovate pour FinBud (V2_24 C.9) : propose les mises à jour, ne fusionne jamais rien tout seul.",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "timezone": "Europe/Paris",
+  "schedule": ["before 9am on monday"],
+  "automerge": false,
+  "minimumReleaseAge": "3 days",
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+  "labels": ["mises-a-jour"],
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "schedule": ["at any time"],
+    "labels": ["securite"]
+  },
+  "packageRules": [
+    {
+      "description": "Kotlin et ses outils : toujours ensemble (le compilateur Compose et Metro dépendent de la version de Kotlin).",
+      "matchPackageNames": ["/^org\\.jetbrains\\.kotlin([.:]|$)/"],
+      "groupName": "Kotlin"
+    },
+    {
+      "description": "Compose Multiplatform : bibliothèques et outil de construction ensemble.",
+      "matchPackageNames": ["/^org\\.jetbrains\\.compose([.:]|$)/"],
+      "groupName": "Compose Multiplatform"
+    },
+    {
+      "description": "Outil de construction Android (AGP) : greffons et bibliothèque ensemble.",
+      "matchPackageNames": ["/^com\\.android\\.(tools\\.build|application|kotlin\\.multiplatform\\.library)([.:]|$)/"],
+      "groupName": "Android Gradle Plugin"
+    },
+    {
+      "description": "Captures d'écran (Roborazzi et Robolectric) : ensemble, les images de référence peuvent changer.",
+      "matchPackageNames": ["/^io\\.github\\.takahirom\\.roborazzi/", "/^org\\.robolectric/"],
+      "groupName": "Captures d'écran"
+    },
+    {
+      "description": "Actions de GitHub : regroupées, toujours figées par leur empreinte.",
+      "matchManagers": ["github-actions"],
+      "groupName": "Actions GitHub"
+    },
+    {
+      "description": "Chiffrement, base et dates : versions choisies par décision (journal A52, V2_24 B.8). Aucune proposition sans accord donné dans le tableau de bord de Renovate.",
+      "matchPackageNames": [
+        "/^net\\.zetetic:/",
+        "/^org\\.bouncycastle:/",
+        "/^dev\\.whyoleg\\.cryptography/",
+        "/^androidx\\.room/",
+        "/^org\\.jetbrains\\.kotlinx:kotlinx-datetime/"
+      ],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}

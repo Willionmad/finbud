@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Couleur de la fenêtre avant que Compose ne dessine (démarrage) : le jeton « fond » du design system.
+  Recopiée de designsystem/jetons/jetons-finbud.json ; un test vérifie qu'elles restent identiques.
+-->
+<resources>
+    <color name="fond">#FAF8F5</color>
+</resources>
