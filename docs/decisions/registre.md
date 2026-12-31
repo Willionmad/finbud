@@ -501,3 +501,34 @@
 - **Alternatives écartées** : `LocaleManager` seul (Android 13+, rien pour Android 12) ; langue gardée dans DataStore et appliquée à la main (désynchronisée du réglage d'Android, code fragile).
 - **Conséquences** : changer de langue recrée l'écran ; la page ouverte est gardée (pile sauvegardée, DA-024). AppCompat alourdit un peu l'APK (en partie retiré par R8 dans la version publiée). Aucune permission ajoutée.
 - **Preuves** : 4 tests (lecture et écriture des langues, thème) ; captures en anglais de la coque, du Profil et des Paramètres ; contrôle « textes traduits » : une traduction anglaise retirée → construction arrêtée avec le nom du texte.
+
+## DA-027 — Clé Appareil : enveloppe version 1, clé du Keystore StrongBox puis TEE, rangement sans sauvegarde
+
+- **Date** : 31/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 3, lot 4.
+- **Contexte** : V2_24 B.2 et DA-002 : la base est chiffrée par une clé de 256 bits tirée au hasard, emballée par une clé du Keystore utilisable seulement téléphone déverrouillé. Le format de l'enveloppe du spike (62 octets) était « à reprendre ou versionner à l'étape 3 ».
+- **Décision** :
+  - module `:data:crypto`, interface `TrousseauAppareil` (créer, ouvrir, effacer), réalisée sur Android par `TrousseauKeystore` ;
+  - clé du Keystore AES-256-GCM `finbud.appareil` : demandée d'abord dans la puce **StrongBox**, sinon dans la zone sécurisée du processeur (**TEE**) ; une clé seulement **logicielle est détruite aussitôt et refusée** ; `setUnlockedDeviceRequired(true)`, aucun geste demandé (le niveau Coffre et l'empreinte viennent au lot 5) ;
+  - **format d'enveloppe version 1**, figé : `[version = 1][taille du numéro unique = 12][numéro unique, 12 octets][clé chiffrée + sceau GCM de 16 octets]`, soit 62 octets. Tout autre numéro de version ou toute autre taille est **refusé**, jamais deviné ; un futur format prendra le numéro 2 et saura relire le 1 ;
+  - enveloppe rangée dans le dossier privé « sans sauvegarde » d'Android (`noBackupFilesDir/cles/finbud-enveloppe-appareil.bin`), écrite à côté puis renommée d'un coup ;
+  - une clé de base existante n'est **jamais remplacée** (refus explicite) ; crypto-effacement = clé du Keystore détruite, puis enveloppe supprimée.
+- **Raisons** : reprend le format mesuré au spike (ouverture en 32 ms sur le Pixel) en lui donnant un numéro de version contrôlé ; « sans sauvegarde » ajoute une protection à `allowBackup=false` ; refuser une clé logicielle suit DA-002.
+- **Alternatives écartées** : Jetpack Security / EncryptedFile (abandonné par Google) ; clé de base dérivée d'un code (c'est le niveau Coffre, lot 5) ; format sans numéro de version (impossible à faire évoluer).
+- **Conséquences** : un téléphone sans Keystore matériel ne peut pas ouvrir FinBud (écran d'explication, rien n'est effacé). Aucune permission ajoutée.
+- **Preuves** : 4 tests du format sur le PC (62 octets, version et tailles inconnues refusées, enveloppe coupée) ; 9 tests sur le Pixel (clé relue à l'identique, jamais en clair sur le disque, 1 bit modifié → refus, enveloppe coupée → refus, clé matérielle et téléphone déverrouillé exigés, crypto-effacement, clé existante jamais remplacée).
+
+## DA-028 — Base chiffrée : schéma version 1 minimal, ouverture au lancement sans jamais rien effacer
+
+- **Date** : 31/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 3, lot 4.
+- **Contexte** : V2_24 B.1 (Room 3.0.3 + sqlcipher-android 4.21.0) et B.3 / DA-011 (migrations). Un schéma publié ne change plus jamais. Recommandation acceptée par l'utilisateur le 31/12 : version 1 minimale ; écran « Réessayer » sans effacement ; règles R8 vérifiées par la construction de la version publiée.
+- **Décision** :
+  - module `:data:database` ; **version 1** = une seule table technique `infos_base` (une ligne : date de création, version à la création). Les vraies tables arriveront avec leurs écrans, chacune par une migration écrite à la main ;
+  - schéma exporté dans Git (`data/database/schemas/…/1.json`) ; aucune migration destructive ;
+  - pilote **SQLCipher** avec la clé passée en « clé brute » (`x'…'`, pas de renforcement inutile) ; sur le PC, les tests utilisent un SQLite ordinaire (le chiffrement se teste sur le Pixel) ;
+  - **mise à niveau protégée** (`MiseANiveau`) : version lue avant Room ; version plus récente → refus sans toucher au fichier ; version plus ancienne → **place libre vérifiée** (2 × taille de la base + 8 Mio), copie de sécurité, migrations, copie supprimée en cas de succès et **remise en place** en cas d'échec ; une copie restée d'une mise à niveau interrompue est remise en place au démarrage suivant ;
+  - **ouverture au lancement** derrière l'interface `ServiceBase` de `:core:model` : premier lancement → clé puis base créées ; ensuite → clé sortie de son enveloppe, base ouverte hors du fil de l'écran. En cas de problème, un écran explique la cause (5 cas, français et anglais) et propose **seulement « Réessayer »** ; une base présente sans clé lisible n'est **jamais** remplacée par une base neuve ;
+  - R8 : SQLCipher et Room apportent leurs propres règles ; aucune règle maison.
+- **Raisons** : figer le moins possible avant d'avoir les écrans ; ne jamais perdre de données par un automatisme ; garder la logique de mise à niveau testable sur le PC.
+- **Alternatives écartées** : créer dès maintenant les tables des dépenses (forme figée trop tôt) ; proposer d'effacer et repartir à zéro (prévu plus tard, point 72, avec confirmation) ; ouvrir la base de façon bloquante avant le premier affichage.
+- **Conséquences** : version publiée de 10,6 Mio, dont 7,4 Mio de SQLCipher pour 4 architectures de processeur (Google Play n'envoie que la bonne, environ 2 Mio) ; le point « taille de l'APK » reste prévu en fin d'étape 3. Aucune permission ajoutée.
+- **Preuves** : 10 tests sur le PC (base neuve, réouverture, schéma exporté, version future refusée intacte, migration réussie, **migration en panne remise comme avant**, place insuffisante, reprise après interruption) ; 7 tests sur le Pixel (fichier illisible comme SQLite ordinaire, mauvaise clé refusée, réouverture et durée, premier lancement puis relance, clé disparue → rien d'effacé, version future refusée, migration en panne sur base chiffrée) ; faute volontaire : remise en place retirée → le test de la migration en panne échoue.

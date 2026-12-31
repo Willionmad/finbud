@@ -49,4 +49,13 @@
     <string name="menu_section_projets">PROJECTS AND HOUSEHOLD</string>
     <string name="menu_section_donnees">DATA</string>
     <string name="menu_depenses_communes">Shared expenses</string>
+
+    <!-- Database cannot be opened (step 3, batch 4): nothing is erased. -->
+    <string name="base_impossible_titre">Your data can’t be opened</string>
+    <string name="base_impossible_cle">The key protecting your data can’t be read on this phone. Nothing has been erased.</string>
+    <string name="base_impossible_trop_recente">Your data comes from a newer version of FinBud. Update FinBud to open it.</string>
+    <string name="base_impossible_place">Your phone needs more free space to update your data. Free up some space, then try again.</string>
+    <string name="base_impossible_mise_a_niveau">Updating your data failed. It has been restored as it was: nothing is lost.</string>
+    <string name="base_impossible_inconnu">An unexpected error prevents opening. Nothing has been erased.</string>
+    <string name="reessayer">Try again</string>
 </resources>

@@ -53,4 +53,13 @@
     <string name="menu_section_projets">PROJETS ET FOYER</string>
     <string name="menu_section_donnees">DONNÉES</string>
     <string name="menu_depenses_communes">Dépenses communes</string>
+
+    <!-- Base de données impossible à ouvrir (étape 3, lot 4) : rien n'est effacé. -->
+    <string name="base_impossible_titre">Vos données ne peuvent pas être ouvertes</string>
+    <string name="base_impossible_cle">La clé qui protège vos données est illisible sur ce téléphone. Rien n’a été effacé.</string>
+    <string name="base_impossible_trop_recente">Vos données viennent d’une version plus récente de FinBud. Mettez FinBud à jour pour les ouvrir.</string>
+    <string name="base_impossible_place">Il manque de la place sur le téléphone pour mettre vos données à jour. Libérez de la place, puis réessayez.</string>
+    <string name="base_impossible_mise_a_niveau">La mise à jour de vos données a échoué. Elles ont été remises comme avant : rien n’est perdu.</string>
+    <string name="base_impossible_inconnu">Une erreur inattendue empêche l’ouverture. Rien n’a été effacé.</string>
+    <string name="reessayer">Réessayer</string>
 </resources>
