@@ -20,7 +20,7 @@ class RevenusTest {
         frequence: FrequenceRevenu,
         date: kotlinx.datetime.LocalDate?,
         montant: Long = 10_000,
-    ) = Revenu("r", "r", centimes(montant), nature, frequence, date)
+    ) = Revenu("r", "r", centimes(montant), nature, frequence, date, dateAjout = installation)
 
     @Test
     fun alexLe23SalaireCompteEtPrimeAVenir() {
@@ -49,13 +49,13 @@ class RevenusTest {
     @Test
     fun salaireVerseEnAvanceResteDansLeMoisDu28() {
         // Salaire prévu le 28 : compté dans le mois du 28/11 au 27/12, même s'il arrive le vendredi 27.
-        val salaireLe28 = salaire.copy(datePrevue = date(2026, 11, 28))
+        val salaireLe28 = salaire.copy(datePrevue = date(2026, 11, 28), dateAjout = date(2026, 11, 28))
         val moisDu28 = MoisBudgetaire.contenant(date(2026, 11, 28), 28)
         assertEquals(centimes(260_000), revenusFixes(listOf(salaireLe28), moisDu28))
         assertEquals(
             Montant.ZERO,
             revenusFixes(listOf(salaireLe28), moisDu28.precedent()),
-            "pas avant sa première date",
+            "pas avant le mois de son ajout",
         )
         assertEquals(centimes(260_000), revenusFixes(listOf(salaireLe28), moisDu28.suivant()))
     }
@@ -122,6 +122,44 @@ class RevenusTest {
         val sansDate = revenu(NatureRevenu.VARIABLE, FrequenceRevenu.UNE_FOIS, null)
         val vus = revenusDuMois(listOf(sansDate, prime), novembre, date(2026, 11, 30), installation)
         assertEquals(centimes(15_000), vus.variablesRecus)
+        assertEquals(Montant.ZERO, vus.variablesAVenir)
+    }
+
+    @Test
+    fun salaireSaisiAvecSaProchaineDateCompteDesLeMoisDeLAjout() {
+        // DA-042 (revue, point 1) : installé le 23/11, salaire saisi « le 01/12 » : il compte déjà en novembre.
+        val prochain = salaire.copy(datePrevue = date(2026, 12, 1), dateAjout = date(2026, 11, 23))
+        assertEquals(centimes(260_000), revenusFixes(listOf(prochain), novembre))
+        assertEquals(centimes(260_000), revenusFixes(listOf(prochain), novembre.suivant()))
+        assertEquals(Montant.ZERO, revenusFixes(listOf(prochain), novembre.precedent()), "pas avant son ajout")
+    }
+
+    @Test
+    fun revenuSupprimeGardeCeQuiEtaitDejaRecu() {
+        // DA-042 (revue, point 2), même règle que les charges (question 8).
+        val finDeContrat = salaire.copy(dateSuppression = date(2026, 11, 23))
+        assertEquals(centimes(260_000), revenusFixes(listOf(finDeContrat), novembre), "reçu le 1er : gardé")
+        assertEquals(Montant.ZERO, revenusFixes(listOf(finDeContrat), novembre.suivant()))
+        val le28 = finDeContrat.copy(datePrevue = date(2026, 11, 28))
+        assertEquals(Montant.ZERO, revenusFixes(listOf(le28), novembre), "pas encore reçu le 23 : retiré")
+        val sansDate = finDeContrat.copy(datePrevue = null)
+        assertEquals(Montant.ZERO, revenusFixes(listOf(sansDate), novembre))
+        // Non mensuel : chaque date compte si elle est avant la suppression.
+        val prime13e = revenu(NatureRevenu.FIXE, FrequenceRevenu.ANNUELLE, date(2026, 11, 15))
+        assertEquals(
+            centimes(10_000),
+            revenusFixes(listOf(prime13e.copy(dateSuppression = date(2026, 11, 20))), novembre),
+        )
+        assertEquals(Montant.ZERO, revenusFixes(listOf(prime13e.copy(dateSuppression = date(2026, 11, 10))), novembre))
+        // Variable supprimé avant sa date : ni reçu ni « à venir ».
+        val vus =
+            revenusDuMois(
+                listOf(prime.copy(dateSuppression = date(2026, 11, 25))),
+                novembre,
+                date(2026, 11, 30),
+                installation,
+            )
+        assertEquals(Montant.ZERO, vus.variablesRecus)
         assertEquals(Montant.ZERO, vus.variablesAVenir)
     }
 }

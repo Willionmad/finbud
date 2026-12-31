@@ -82,9 +82,25 @@ object ExempleAlex {
         )
 
     val salaire =
-        Revenu("Salaire", "Salaire", centimes(260_000), NatureRevenu.FIXE, FrequenceRevenu.MENSUELLE, date(2026, 11, 1))
+        Revenu(
+            "Salaire",
+            "Salaire",
+            centimes(260_000),
+            NatureRevenu.FIXE,
+            FrequenceRevenu.MENSUELLE,
+            date(2026, 11, 1),
+            installation,
+        )
     val prime =
-        Revenu("Prime", "Prime", centimes(15_000), NatureRevenu.VARIABLE, FrequenceRevenu.UNE_FOIS, date(2026, 11, 28))
+        Revenu(
+            "Prime",
+            "Prime",
+            centimes(15_000),
+            NatureRevenu.VARIABLE,
+            FrequenceRevenu.UNE_FOIS,
+            date(2026, 11, 28),
+            installation,
+        )
     val revenus = listOf(salaire, prime)
 
     private fun projet(

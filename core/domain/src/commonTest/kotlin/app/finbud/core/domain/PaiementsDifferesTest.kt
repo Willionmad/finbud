@@ -79,10 +79,31 @@ class PaiementsDifferesTest {
     fun rappelSeptJoursAvantParDefaut() {
         val club = chequeClub.paiementDiffere!!
         assertEquals(RappelCheques.SEPT_JOURS, RappelCheques.PAR_DEFAUT)
-        assertEquals(date(2026, 11, 28), dateDuRappel(club), "7 jours avant le 05/12")
-        assertEquals(date(2026, 12, 4), dateDuRappel(club, RappelCheques.UN_JOUR))
-        assertEquals(date(2026, 11, 20), dateDuRappel(club, RappelCheques.QUINZE_JOURS))
-        assertNull(dateDuRappel(club.copy(statut = StatutDebit.DEBITE)), "plus rien à rappeler")
+        val le20 = date(2026, 11, 20)
+        assertEquals(date(2026, 11, 28), dateDuRappel(club, le20), "7 jours avant le 05/12")
+        assertEquals(date(2026, 12, 4), dateDuRappel(club, le20, RappelCheques.UN_JOUR))
+        assertEquals(le20, dateDuRappel(club, le20, RappelCheques.QUINZE_JOURS), "le jour même : encore utile")
+        assertNull(dateDuRappel(club.copy(statut = StatutDebit.DEBITE), le20), "plus rien à rappeler")
         assertEquals(listOf(1, 3, 7, 15), RappelCheques.entries.map { it.jours })
+    }
+
+    @Test
+    fun pasDeRappelDansLePasse() {
+        // DA-042 (revue, point 9) : chèque saisi le 23/11 pour un débit le 26/11 : le rappel du 19/11 est passé.
+        val proche = PaiementDiffere(date(2026, 11, 26))
+        assertNull(dateDuRappel(proche, date(2026, 11, 23)))
+        assertEquals(date(2026, 11, 25), dateDuRappel(proche, date(2026, 11, 23), RappelCheques.UN_JOUR))
+        // Débité automatiquement le jour prévu : plus de rappel, même si le statut enregistré est « À débiter ».
+        assertNull(dateDuRappel(proche, date(2026, 11, 26), RappelCheques.UN_JOUR))
+    }
+
+    @Test
+    fun reporterAuPlusTotDemain() {
+        val achat = date(2026, 11, 20)
+        val aujourdhui = date(2026, 11, 27)
+        assertEquals(ErreurDateDebit.DEJA_PASSEE, verifierDateReport(achat, aujourdhui, aujourdhui))
+        assertEquals(ErreurDateDebit.DEJA_PASSEE, verifierDateReport(achat, date(2026, 11, 22), aujourdhui))
+        assertNull(verifierDateReport(achat, date(2026, 11, 28), aujourdhui), "demain")
+        assertEquals(ErreurDateDebit.TROP_LOIN, verifierDateReport(achat, date(2027, 11, 21), aujourdhui))
     }
 }

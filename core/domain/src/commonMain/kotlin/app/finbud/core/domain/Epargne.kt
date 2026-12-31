@@ -6,6 +6,7 @@ import app.finbud.core.model.Versement
 import app.finbud.core.money.Montant
 import app.finbud.core.money.somme
 import app.finbud.core.time.MoisBudgetaire
+import kotlinx.datetime.LocalDate
 
 /*
  * Épargne prévue et versements (A23, points 8 et 43 ; V2_13 §3 ; questions 2, 6 et 7 du 31/12) :
@@ -52,6 +53,7 @@ fun repartirEpargneGlobale(
     epargneGlobale: Montant,
     projets: List<Projet>,
 ): Map<String, Montant> {
+    require(projets.distinctBy { it.id }.size == projets.size) { "Projet en double" }
     if (projets.isEmpty()) return emptyMap()
     val tries = projets.sortedWith(compareBy({ it.priorite }, { it.id }))
     val totalDesParts = tries.sumOf { it.partEpargne.toLong() }
@@ -103,11 +105,15 @@ fun epargnePrevue(
     mois: MoisBudgetaire,
 ): Montant = mensualites(profil, projets, versements, mois).map { it.montant }.somme()
 
-/** V : versements faits vers les projets pendant [mois] (projets créés en cours de mois compris). */
+/**
+ * V : versements faits vers les projets pendant [mois] (projets créés en cours de mois compris), à partir de [depuis] :
+ * le mois de l'installation, un versement daté d'avant l'installation ne compte pas, comme une dépense (DA-042).
+ */
 fun versementsDuMois(
     versements: List<Versement>,
     mois: MoisBudgetaire,
-): Montant = versements.filter { it.date in mois }.map { it.montant }.somme()
+    depuis: LocalDate = mois.debut,
+): Montant = versements.filter { it.date in mois && it.date >= depuis }.map { it.montant }.somme()
 
 /**
  * max(0 ; V − E) : la part des versements qui dépasse l'épargne prévue, déduite du reste à vivre.
