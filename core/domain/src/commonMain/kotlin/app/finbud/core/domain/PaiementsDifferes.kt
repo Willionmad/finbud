@@ -29,6 +29,9 @@ enum class ErreurDateDebit {
 
     /** Un débit réel ne peut pas être dans le futur. */
     DANS_LE_FUTUR,
+
+    /** « Reporter » : la nouvelle date est au plus tôt demain (DA-042). */
+    DEJA_PASSEE,
 }
 
 /**
@@ -60,6 +63,17 @@ fun verifierDateDebitPrevue(
     }
 
 /**
+ * Contrôle de la nouvelle date de « Reporter » (2.3, notification) : au plus tôt demain, sinon le chèque repasserait
+ * aussitôt en « Débité » ; puis les mêmes limites que la date prévue. `null` si elle est bonne.
+ */
+fun verifierDateReport(
+    dateAchat: LocalDate,
+    nouvelleDate: LocalDate,
+    aujourdhui: LocalDate,
+): ErreurDateDebit? =
+    if (nouvelleDate <= aujourdhui) ErreurDateDebit.DEJA_PASSEE else verifierDateDebitPrevue(dateAchat, nouvelleDate)
+
+/**
  * Contrôle d'une date de débit **réelle** (« Marquer comme débité ») : pas avant l'achat (un chèque peut être encaissé
  * le jour même), pas dans le futur. `null` si elle est bonne.
  */
@@ -87,15 +101,18 @@ fun Depense.marquerDebite(dateReelle: LocalDate): Depense =
 /** « Chèque non encaissé » : annulé, sorti des totaux, gardé dans l'historique. */
 fun Depense.annulerCheque(): Depense = avecPaiement { it.copy(statut = StatutDebit.ANNULE) }
 
-/** Date du rappel avant le débit prévu (6.13 : 7 jours avant par défaut), ou `null` s'il n'y a plus rien à rappeler. */
+/**
+ * Date du rappel avant le débit prévu (6.13 : 7 jours avant par défaut), vue le jour [aujourdhui] ; `null` s'il n'y a
+ * plus rien à rappeler : chèque débité (même automatiquement), annulé, ou date du rappel déjà passée (DA-042).
+ */
 fun dateDuRappel(
     paiement: PaiementDiffere,
+    aujourdhui: LocalDate,
     rappel: RappelCheques = RappelCheques.PAR_DEFAUT,
 ): LocalDate? =
-    when (paiement.statut) {
-        StatutDebit.A_DEBITER -> paiement.dateDebitPrevue.minus(rappel.jours, DateTimeUnit.DAY)
-        else -> null
-    }
+    paiement.dateDebitPrevue
+        .minus(rappel.jours, DateTimeUnit.DAY)
+        .takeIf { statutEffectif(paiement, aujourdhui) == StatutDebit.A_DEBITER && it >= aujourdhui }
 
 private fun Depense.avecPaiement(changement: (PaiementDiffere) -> PaiementDiffere): Depense {
     val paiement = requireNotNull(paiementDiffere) { "Cette dépense n'est pas un paiement différé" }

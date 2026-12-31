@@ -85,14 +85,32 @@ class BudgetTest {
     @Test
     fun revenus() {
         val salaire =
-            Revenu("s", "Salaire", euros(2_600), NatureRevenu.FIXE, FrequenceRevenu.MENSUELLE, LocalDate(2026, 11, 1))
+            Revenu(
+                "s",
+                "Salaire",
+                euros(2_600),
+                NatureRevenu.FIXE,
+                FrequenceRevenu.MENSUELLE,
+                LocalDate(2026, 11, 1),
+                le23,
+            )
         assertEquals(1, salaire.frequence.moisParCycle)
         val prime =
-            Revenu("p", "Prime", euros(150), NatureRevenu.VARIABLE, FrequenceRevenu.UNE_FOIS, LocalDate(2026, 11, 28))
+            Revenu(
+                "p",
+                "Prime",
+                euros(150),
+                NatureRevenu.VARIABLE,
+                FrequenceRevenu.UNE_FOIS,
+                LocalDate(2026, 11, 28),
+                le23,
+            )
         assertEquals(null, prime.frequence.moisParCycle)
         assertEquals(listOf(null, 1, 3, 12), FrequenceRevenu.entries.map { it.moisParCycle })
         assertEquals(null, salaire.copy(datePrevue = null).datePrevue, "« Ajouter sans date »")
         assertFailsWith<IllegalArgumentException> { salaire.copy(montant = Montant.ZERO) }
+        assertFailsWith<IllegalArgumentException> { salaire.copy(dateSuppression = le23.plusJours(-1)) }
+        assertEquals(le23, salaire.copy(dateSuppression = le23).dateSuppression, "supprimé le jour de son ajout")
     }
 
     @Test
@@ -161,6 +179,32 @@ class BudgetTest {
     fun rappelDesChequesSeptJoursParDefaut() {
         assertEquals(RappelCheques.SEPT_JOURS, RappelCheques.PAR_DEFAUT)
         assertEquals(listOf(1, 3, 7, 15), RappelCheques.entries.map { it.jours })
+    }
+
+    @Test
+    fun montantsPlafonnesAUnMilliard() {
+        // DA-042 (revue, point 11) : un montant absurde est refusé à la saisie, avant tout calcul.
+        val max = MONTANT_SAISI_MAX
+        val trop = max + Montant(1)
+        assertEquals(euros(1_000_000_000), max)
+        assertTrue(max.estUneSaisieValide())
+        assertFalse(trop.estUneSaisieValide())
+        assertFalse(Montant.ZERO.estUneSaisieValide())
+        val depense = Depense("d", max, le23)
+        assertFailsWith<IllegalArgumentException> { depense.copy(montant = trop) }
+        val charge = Charge("c", "c", max, FrequenceCharge.ANNUELLE, dateAjout = le23)
+        assertFailsWith<IllegalArgumentException> { charge.copy(montant = trop) }
+        val revenu = Revenu("r", "r", max, NatureRevenu.FIXE, FrequenceRevenu.MENSUELLE, dateAjout = le23)
+        assertFailsWith<IllegalArgumentException> { revenu.copy(montant = trop) }
+        val versement = Versement("v", "p", max, le23)
+        assertFailsWith<IllegalArgumentException> { versement.copy(montant = trop) }
+        val remboursement = Remboursement("r", "f", "a", "b", max, le23)
+        assertFailsWith<IllegalArgumentException> { remboursement.copy(montant = trop) }
+        val projet = Projet("p", "p", 1, 10, cible = max, epargneDeDepart = max, dateCreation = le23)
+        assertFailsWith<IllegalArgumentException> { projet.copy(cible = trop) }
+        assertFailsWith<IllegalArgumentException> { projet.copy(epargneDeDepart = trop) }
+        val profil = ProfilBudget(dateInstallation = le23, epargneGlobale = max)
+        assertFailsWith<IllegalArgumentException> { profil.copy(epargneGlobale = trop) }
     }
 
     private fun LocalDate.plusJours(jours: Int) = plus(jours, DateTimeUnit.DAY)

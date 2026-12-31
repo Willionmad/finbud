@@ -39,6 +39,7 @@
 | DA-039 | Calcul de B0 : dates qui reviennent, rattrapage, suppression, revenus, épargne prévue | 31/12/2026 | Acceptée |
 | DA-040 | Dépenses et chèques : où compte chaque dépense, actions de 2.3, partage, soldes du foyer en local | 31/12/2026 | Acceptée |
 | DA-041 | Moteur du budget : données d'entrée, mois figé, reste à vivre, budget du jour, santé, prorata | 31/12/2026 | Acceptée |
+| DA-042 | Corrections de la revue de clôture de l'étape 4 : revenus (ajout, suppression), prorata, versements, chèques, garde-fous | 31/12/2026 | Acceptée |
 
 ---
 
@@ -751,3 +752,25 @@
 - **Alternatives écartées** : tout recalculer y compris E (contraire à `V2_13` §3 : une mensualité changée s'applique le mois suivant) ; tout figer y compris B0 (une charge ajoutée en cours de mois serait ignorée jusqu'au mois suivant) ; santé sur B0 entier le mois de l'installation (100 % impossible à atteindre, faux signal d'alerte).
 - **Conséquences** : la base (étape 6) gardera un `MoisBudgetaireFige` par mois ; les écrans (étape 5 et suivantes) n'appelleront que `figerLeMois`, `etatDuBudget` et `budgetConseilleParJour` ; l'identité « moi » viendra avec les comptes (étape 9).
 - **Preuves** : 18 tests (`EtatDuBudgetTest`) : **exemple d'Alex au centime (690,68 € ; 89,58 €/jour ; 45 % Sereine)**, 790,68 € sans les 100 € ajoutés, prime reçue le 28/11, 51,50 €/jour en novembre et 49,83 € en décembre (1.6), 40,16 €/jour au 1/12 avec le chèque club, premier mois au prorata (411,96 € ; 51,50 €/jour), dépassement, cas limites de la santé et du budget du jour ; propriétés : 300 jeux d'achats du jour tirés au hasard laissent le budget du jour inchangé, 100 ordres de saisie donnent le même état, 5 000 santés tirées au hasard restent entre 0 et 100 dans la bonne zone. Couverture 100 % des lignes. **Fautes volontaires** (achats du jour comptés, pas de prorata, 40 % Sereine, B0 figé, part partagée oubliée) → chaque fois au moins un test rouge.
+
+## DA-042 — Corrections de la revue de clôture de l'étape 4 : revenus (ajout, suppression), prorata, versements, chèques, garde-fous
+
+- **Date** : 31/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : revue indépendante du noyau de l'étape 4 (agent séparé, lecture seule) ; recommandations acceptées par l'utilisateur le 31/12.
+- **Contexte** : la revue a refait à la main tous les calculs de `V2_13` (tous justes) et trouvé 11 défauts : 1 élevé, 3 moyens, 7 faibles. Aucun ne touche l'exemple de référence. Quatre demandaient une décision de calcul (points 1 à 4 ci-dessous).
+- **Décision** :
+  1. **Revenu fixe mensuel** : sa date ne donne que **le jour** ; il compte **dès le mois de son ajout** (nouveau champ `dateAjout`), même saisi avec sa « prochaine date » (installé le 23/11, salaire saisi « le 01/12 » : compté en novembre). Un nouvel emploi qui ne commence que plus tard s'ajoutera le moment venu.
+  2. **Revenu supprimé** (nouveau champ `dateSuppression`) : même règle que les charges (question 8) : ce qui était déjà reçu à la date de suppression reste compté ce mois-ci ; rien ensuite ; un mensuel sans date est retiré.
+  3. **Montant d'une charge lissée changé en cours de cycle** : le rattrapage reste calculé avec le nouveau montant (approximation : quelques euros d'écart possibles le mois du prélèvement). **À corriger à l'étape 6**, quand la base gardera l'ancien montant et la date du changement.
+  4. **Premier mois au prorata** : B0 compté = (B0 + rattrapages) × j ÷ N − rattrapages : un rattrapage sort du compte en entier, le reste au prorata. Hors du premier mois, rien ne change.
+  5. **Garde-fous** :
+     - versements datés d'avant l'installation : ne comptent pas (comme les dépenses, question 2) ;
+     - identifiants en double (projet, charge, revenu, versement, dépense) : refusés ;
+     - jour d'avant l'installation (fuseau, date reculée) : calculé comme le jour de l'installation, sans plantage ;
+     - versement au-delà de E fait aujourd'hui : ajouté aux achats du jour pour le budget du jour, qui ne bouge donc pas dans la journée ;
+     - « Reporter » un chèque : date au plus tôt demain (`DEJA_PASSEE` sinon) ; rappel : aucun s'il est déjà passé ou si le chèque est débité (même automatiquement) ;
+     - budget conseillé de 1.6 jamais négatif ;
+     - montants saisis entre 1 centime et **1 milliard d'euros**.
+- **Raisons** : chaque point corrige un cas réel, chiffré par la revue (par exemple : budget de novembre à −281,37 € au lieu de 411,96 € pour un salaire saisi avec sa prochaine date ; assurance de 261,06 € prélevée le 25/11 qui n'enlevait que 69,62 € du budget).
+- **Alternatives écartées** : imposer à la saisie une date du mois en cours (plus de friction à l'onboarding) ; garder le prorata sur tout B0 (conforme à la lettre de `V2_13` §2 mais trompeur) ; garder l'historique des montants dès maintenant (rien ne l'enregistre avant l'étape 6).
+- **Conséquences** : les écrans de revenus (3.4, 6.10, 6.11) enregistreront la date d'ajout et de suppression ; l'étape 6 gardera l'historique des montants de charges (point 3) et recalculera le mois figé au changement de mois ; à l'étape 10, une dépense devra connaître son auteur (dépenses personnelles des autres membres).
+- **Preuves** : 12 tests ajoutés (11 dans `core:domain`, 1 dans `core:model`) et 3 renforcés : salaire saisi avec sa prochaine date, revenu supprimé (reçu ou non, sans date, non mensuel, variable), rattrapage hors du prorata (237,92 € au lieu de 365,55 €), versements d'avant l'installation, versement du jour (102,08 €/jour le matin comme après), jour d'avant l'installation, doublons, plafond, report, rappel, février de 28 et 29 jours, salaire le 31, mois à cheval sur deux années ; la santé est désormais comparée à un calcul indépendant. **Fautes volontaires** (rattrapage au prorata, versements d'avant l'installation comptés, versement du jour oublié, salaire compté dès sa date, suppression ignorée, rappel dans le passé) → chaque fois au moins un test rouge.

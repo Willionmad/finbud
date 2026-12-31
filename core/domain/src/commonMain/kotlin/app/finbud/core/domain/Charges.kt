@@ -77,6 +77,12 @@ fun totalCharges(
     mois: MoisBudgetaire,
 ): Montant = chargesDuMois(charges, mois).map { it.total }.somme()
 
+/** Total des rattrapages de [mois] : compté en entier, hors du prorata du premier mois (DA-042). */
+fun totalRattrapages(
+    charges: List<Charge>,
+    mois: MoisBudgetaire,
+): Montant = chargesDuMois(charges, mois).map { it.rattrapage }.somme()
+
 /**
  * Rattrapage annoncé dès la saisie dans 6.9 (V2_13 §4) : celui du premier prélèvement à partir de l'ajout.
  * Zéro pour une charge mensuelle ou sans date.

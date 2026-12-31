@@ -11,6 +11,17 @@ import kotlinx.datetime.LocalDate
  * Les écrans, la base et le foyer ajouteront leurs propres champs (catégorie, pilier, photo…) aux étapes suivantes.
  */
 
+/**
+ * Plus grand montant accepté à la saisie : 1 milliard d'euros. Garde tous les calculs loin des limites
+ * (revue de clôture de l'étape 4, DA-042).
+ */
+val MONTANT_SAISI_MAX = Montant(CENTIMES_MAX)
+
+private const val CENTIMES_MAX = 100_000_000_000L
+
+/** Vrai pour un montant saisi acceptable : positif et au plus [MONTANT_SAISI_MAX]. */
+fun Montant.estUneSaisieValide(): Boolean = this > Montant.ZERO && this <= MONTANT_SAISI_MAX
+
 /** Réglages du budget qui changent rarement (onboarding, Profil). */
 data class ProfilBudget(
     /** Jour où commence chaque mois budgétaire (1 à 31) : jour du salaire, 1 ou 16 (quinzaine), 1 par défaut (A4). */
@@ -22,7 +33,9 @@ data class ProfilBudget(
 ) {
     init {
         require(jourDebutMois in 1..MoisBudgetaire.JOUR_MAX) { "Jour de début entre 1 et 31" }
-        require(!epargneGlobale.estNegatif) { "Épargne globale négative" }
+        require(
+            !epargneGlobale.estNegatif && epargneGlobale <= MONTANT_SAISI_MAX,
+        ) { "Épargne globale entre 0 et 1 milliard" }
     }
 }
 
@@ -93,7 +106,7 @@ data class Depense(
     val partage: Partage? = null,
 ) {
     init {
-        require(montant > Montant.ZERO) { "Une dépense a un montant positif" }
+        require(montant.estUneSaisieValide()) { "Une dépense a un montant positif, au plus 1 milliard" }
     }
 
     /**
@@ -125,7 +138,7 @@ data class Remboursement(
     val date: LocalDate,
 ) {
     init {
-        require(montant > Montant.ZERO) { "Un remboursement a un montant positif" }
+        require(montant.estUneSaisieValide()) { "Un remboursement a un montant positif, au plus 1 milliard" }
         require(de != a) { "On ne se rembourse pas soi-même" }
     }
 }
@@ -184,7 +197,7 @@ data class Charge(
     val dateSuppression: LocalDate? = null,
 ) {
     init {
-        require(montant > Montant.ZERO) { "Une charge a un montant positif" }
+        require(montant.estUneSaisieValide()) { "Une charge a un montant positif, au plus 1 milliard" }
         require(jourDuMois == null || jourDuMois in 1..MoisBudgetaire.JOUR_MAX) { "Jour du mois entre 1 et 31" }
         if (frequence == FrequenceCharge.MENSUELLE) {
             require(datePrelevement == null) { "Une charge mensuelle se règle par un jour du mois" }
@@ -216,6 +229,9 @@ enum class FrequenceRevenu(
  *
  * Un revenu passe **automatiquement à « Reçu » à sa date** (A13) : une seule date suffit. Pour un revenu qui revient,
  * c'est une date connue ; les suivantes s'en déduisent. Vide = « Ajouter sans date » (A13).
+ *
+ * Revenu fixe mensuel : sa date ne donne que **le jour** ; il compte dès le mois de [dateAjout], même saisi avec sa
+ * « prochaine date » (DA-042). Supprimé : il reste compté pour ce qui était déjà reçu à [dateSuppression].
  */
 data class Revenu(
     val id: String,
@@ -224,9 +240,14 @@ data class Revenu(
     val nature: NatureRevenu,
     val frequence: FrequenceRevenu,
     val datePrevue: LocalDate? = null,
+    /** Jour où le revenu a été ajouté (onboarding ou 6.10). */
+    val dateAjout: LocalDate,
+    /** Jour de la suppression, gardé pour le mois en cours (vide = toujours actif). */
+    val dateSuppression: LocalDate? = null,
 ) {
     init {
-        require(montant > Montant.ZERO) { "Un revenu a un montant positif" }
+        require(montant.estUneSaisieValide()) { "Un revenu a un montant positif, au plus 1 milliard" }
+        require(dateSuppression == null || dateSuppression >= dateAjout) { "Supprimé avant d'avoir été ajouté" }
     }
 }
 
@@ -250,8 +271,10 @@ data class Projet(
     init {
         require(priorite in 1..PROJETS_MAX) { "Priorité entre 1 et 6" }
         require(partEpargne in 1..POURCENT) { "Part de l'épargne entre 1 et 100 %" }
-        require(cible == null || cible > Montant.ZERO) { "Une cible a un montant positif" }
-        require(!epargneDeDepart.estNegatif) { "Épargne de départ négative" }
+        require(cible == null || cible.estUneSaisieValide()) { "Une cible a un montant positif, au plus 1 milliard" }
+        require(!epargneDeDepart.estNegatif && epargneDeDepart <= MONTANT_SAISI_MAX) {
+            "Épargne de départ entre 0 et 1 milliard"
+        }
     }
 
     companion object {
@@ -269,7 +292,7 @@ data class Versement(
     val date: LocalDate,
 ) {
     init {
-        require(montant > Montant.ZERO) { "Un versement a un montant positif" }
+        require(montant.estUneSaisieValide()) { "Un versement a un montant positif, au plus 1 milliard" }
     }
 }
 
