@@ -6,6 +6,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
+            implementation(projects.core.model)
             implementation(projects.designsystem)
             api(libs.navigation3.ui)
             implementation(libs.navigationevent.compose)

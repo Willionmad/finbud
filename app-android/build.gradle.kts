@@ -36,6 +36,8 @@ android {
 
 dependencies {
     implementation(projects.core.model)
+    implementation(projects.data.crypto)
+    implementation(projects.data.database)
     implementation(projects.data.settings)
     implementation(projects.designsystem)
     implementation(projects.feature.navigation)

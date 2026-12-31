@@ -1,7 +1,11 @@
 package app.finbud
 
+import android.content.Context
 import app.finbud.core.model.DepotReglages
+import app.finbud.core.model.ServiceBase
 import app.finbud.core.model.ServiceLangue
+import app.finbud.data.crypto.TrousseauKeystore
+import app.finbud.data.database.ServiceBaseAndroid
 import app.finbud.data.settings.FICHIER_REGLAGES
 import app.finbud.data.settings.creerDepotReglages
 import dev.zacsweers.metro.AppScope
@@ -30,6 +34,7 @@ interface GrapheApplication {
     val infos: InfosApplication
     val reglages: DepotReglages
     val langue: ServiceLangue
+    val base: ServiceBase
 
     @Provides
     fun fournirInfos(): InfosApplication = InfosApplication(version = BuildConfig.VERSION_NAME)
@@ -43,10 +48,20 @@ interface GrapheApplication {
     @Provides
     fun fournirLangue(): ServiceLangue = ServiceLangueAndroid()
 
+    /**
+     * Une seule base pour tout FinBud, ouverte au lancement (étape 3, lot 4). La clé de la base est rangée dans
+     * le dossier privé « sans sauvegarde » d'Android, emballée par une clé du Keystore (niveau Appareil).
+     */
+    @SingleIn(AppScope::class)
+    @Provides
+    fun fournirBase(contexte: Context): ServiceBase =
+        ServiceBaseAndroid(contexte, TrousseauKeystore(File(contexte.noBackupFilesDir, "cles")))
+
     @DependencyGraph.Factory
     fun interface Fabrique {
         fun creer(
             @Provides dossier: DossierApplication,
+            @Provides contexte: Context,
         ): GrapheApplication
     }
 }

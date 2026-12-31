@@ -9,13 +9,17 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import app.finbud.core.model.DepotReglages
+import app.finbud.core.model.EtatBase
+import app.finbud.core.model.ServiceBase
 import app.finbud.core.model.ServiceLangue
 import app.finbud.core.model.Theme
 import app.finbud.designsystem.theme.ChoixTheme
@@ -23,6 +27,8 @@ import app.finbud.designsystem.theme.FinBudTheme
 import app.finbud.designsystem.theme.resoudre
 import app.finbud.feature.navigation.CoquilleFinBud
 import app.finbud.feature.navigation.Destination
+import app.finbud.feature.navigation.EcranBaseImpossible
+import app.finbud.feature.navigation.EcranOuverture
 import app.finbud.feature.navigation.EcranParDefaut
 import app.finbud.feature.navigation.Navigateur
 import app.finbud.feature.profil.EcranParametres
@@ -53,10 +59,42 @@ class MainActivity : AppCompatActivity() {
                 onDispose { }
             }
             FinBudTheme(choix = choix, daltonien = reglages.daltonien) {
-                CoquilleFinBud { destination, navigateur ->
-                    Ecran(destination, navigateur, graphe.infos, graphe.reglages, graphe.langue)
+                AvecBase(graphe.base) {
+                    CoquilleFinBud { destination, navigateur ->
+                        Ecran(destination, navigateur, graphe.infos, graphe.reglages, graphe.langue)
+                    }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Ouvre la base au lancement, hors du fil de l'écran, puis affiche [contenu]. Si elle ne s'ouvre pas : écran
+ * d'explication avec « Réessayer » (rien n'est effacé).
+ */
+@Composable
+private fun AvecBase(
+    service: ServiceBase,
+    contenu: @Composable () -> Unit,
+) {
+    var essai by remember { mutableIntStateOf(0) }
+    var etat by remember { mutableStateOf<EtatBase>(EtatBase.EnCours) }
+    LaunchedEffect(essai) { etat = service.ouvrir() }
+    when (val actuel = etat) {
+        EtatBase.EnCours -> {
+            EcranOuverture()
+        }
+
+        EtatBase.Prete -> {
+            contenu()
+        }
+
+        is EtatBase.Impossible -> {
+            EcranBaseImpossible(actuel.probleme, onReessayer = {
+                etat = EtatBase.EnCours
+                essai++
+            })
         }
     }
 }
