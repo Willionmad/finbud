@@ -38,6 +38,7 @@
 | DA-038 | Types métier du budget : valeurs immuables qui refusent l'impossible ; mois figé sans B0 figé | 31/12/2026 | Acceptée |
 | DA-039 | Calcul de B0 : dates qui reviennent, rattrapage, suppression, revenus, épargne prévue | 31/12/2026 | Acceptée |
 | DA-040 | Dépenses et chèques : où compte chaque dépense, actions de 2.3, partage, soldes du foyer en local | 31/12/2026 | Acceptée |
+| DA-041 | Moteur du budget : données d'entrée, mois figé, reste à vivre, budget du jour, santé, prorata | 31/12/2026 | Acceptée |
 
 ---
 
@@ -734,3 +735,19 @@
 - **Alternatives écartées** : Dj sans les parts partagées (budget du jour qui change dans la journée) ; « Débité » le lendemain de la date prévue (contraire au texte de la notification) ; date de débit prévue le jour même de l'achat (ce n'est plus un paiement différé) ; dette du foyer au débit (`V2_13` : la dette naît à l'achat).
 - **Conséquences** : l'écran 2.3 et la saisie 3.3 utiliseront ces fonctions (étapes 5 et 6) ; le nom du mois de « Déjà engagé pour [mois] » reste à choisir avec les écrans (DA-037) ; l'identité « moi » dans un foyer viendra avec les comptes (étape 9).
 - **Preuves** : 26 nouveaux tests dans `core:domain` (famille 7 de `V2_13` §8 : même mois, mois suivant, report qui change de mois dans les deux sens, encaissement plus tôt, annulation, montant corrigé, chèque partagé, limites de date, rappel) et 3 dans `core:model` ; exemple d'Alex au 23/11 : **D = 694,18 €, Q = 60 €, Dj = 25,95 €, déjà engagé pour décembre 300 €** ; propriétés : 200 ordres de saisie au hasard donnent le même résultat, 500 foyers au hasard ont des soldes de somme nulle. **Fautes volontaires** : « Débité » le lendemain, dette au débit, chèque annulé compté → chaque fois un test rouge.
+
+## DA-041 — Moteur du budget : données d'entrée, mois figé, reste à vivre, budget du jour, santé, prorata
+
+- **Date** : 31/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 4, lot 4 (A23 ; `V2_13` §0 à §3 et §8 ; réponses de l'utilisateur du 31/12 aux questions 1 à 3).
+- **Contexte** : les lots 1 à 3 calculent chaque morceau (B0, revenus reçus, dépenses, versements). Il reste à les assembler en un seul calcul, celui qu'affichera l'accueil (2.1, 2.1b), et à fixer la forme de ce calcul pour les étapes suivantes (base de données, écrans).
+- **Décision** :
+  1. **Entrée unique** : `DonneesDuBudget` (profil, charges, revenus, projets, versements, dépenses) ; la couche des données (étape 6) la remplira depuis la base.
+  2. **Deux temps** : `figerLeMois(données, jour)` calcule, **une fois, le premier jour**, ce qui se fige (dates, E, jours du prorata, B0 de ce jour) ; `etatDuBudget(mois figé, données, aujourd'hui, moi)` recalcule tout le reste **à chaque appel**. Un jour hors du mois figé est refusé.
+  3. **Formules** : B0 recalculé ; B0 compté = B0 × j ÷ N (arrondi au plus proche ; j = N hors du mois de l'installation) ; R = B0 compté + RV − D − Q − max(0 ; V − E entier) ; budget du jour = max(0 ; R + Dj) ÷ jours restants ; « budget du mois dépassé de » = −R si R < 0, sinon 0.
+  4. **Santé** : R ÷ (B0 compté + RV), pourcentage entier arrondi demi vers le haut, **borné entre 0 et 100** ; zone lue sur le pourcentage affiché (> 40 Sereine, 15 à 40 Vigilante, < 15 Alerte) ; aucune santé si B0 compté + RV ≤ 0.
+  5. **Budget conseillé de 1.6** = B0 du premier jour ÷ nombre réel de jours du mois.
+  6. **Résultat** : un seul objet `EtatDuBudget` avec tout ce que l'accueil affiche (reste, budget du jour, santé, revenus à venir, dépenses du jour, déjà engagé, prorata).
+- **Raisons** : un seul point d'entrée, facile à tester et à appeler depuis les écrans ; la séparation « figé / recalculé » suit exactement la question 1 ; regrouper les données évite une fonction à 8 paramètres (detekt).
+- **Alternatives écartées** : tout recalculer y compris E (contraire à `V2_13` §3 : une mensualité changée s'applique le mois suivant) ; tout figer y compris B0 (une charge ajoutée en cours de mois serait ignorée jusqu'au mois suivant) ; santé sur B0 entier le mois de l'installation (100 % impossible à atteindre, faux signal d'alerte).
+- **Conséquences** : la base (étape 6) gardera un `MoisBudgetaireFige` par mois ; les écrans (étape 5 et suivantes) n'appelleront que `figerLeMois`, `etatDuBudget` et `budgetConseilleParJour` ; l'identité « moi » viendra avec les comptes (étape 9).
+- **Preuves** : 18 tests (`EtatDuBudgetTest`) : **exemple d'Alex au centime (690,68 € ; 89,58 €/jour ; 45 % Sereine)**, 790,68 € sans les 100 € ajoutés, prime reçue le 28/11, 51,50 €/jour en novembre et 49,83 € en décembre (1.6), 40,16 €/jour au 1/12 avec le chèque club, premier mois au prorata (411,96 € ; 51,50 €/jour), dépassement, cas limites de la santé et du budget du jour ; propriétés : 300 jeux d'achats du jour tirés au hasard laissent le budget du jour inchangé, 100 ordres de saisie donnent le même état, 5 000 santés tirées au hasard restent entre 0 et 100 dans la bonne zone. Couverture 100 % des lignes. **Fautes volontaires** (achats du jour comptés, pas de prorata, 40 % Sereine, B0 figé, part partagée oubliée) → chaque fois au moins un test rouge.
