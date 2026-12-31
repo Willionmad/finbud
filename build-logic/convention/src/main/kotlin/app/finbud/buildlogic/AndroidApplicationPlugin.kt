@@ -61,6 +61,10 @@ class AndroidApplicationPlugin : Plugin<Project> {
 
             configurerQualite()
             appliquerCouches()
+            configurerTextesTraduits(
+                codeKotlin = "src/main/kotlin/**/*.kt",
+                ressources = listOf("src/main/res/values*/strings.xml"),
+            )
         }
     }
 }

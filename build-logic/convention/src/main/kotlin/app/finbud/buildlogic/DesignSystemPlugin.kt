@@ -4,10 +4,8 @@ import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.plugins.ExtensionAware
-import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.register
-import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 /**
@@ -44,24 +42,7 @@ class DesignSystemPlugin : Plugin<Project> {
             }
 
             configurerCaptures()
-        }
-    }
-
-    private fun Project.configurerCaptures() {
-        val enregistrer = providers.gradleProperty("finbud.captures").map { it == "enregistrer" }.orElse(false)
-        // Pas « captures/ » : ce nom est ignoré par Git (dossier d'Android Studio, voir .gitignore).
-        val references = layout.projectDirectory.dir("captures-de-reference")
-        tasks.withType<Test>().configureEach {
-            if (!name.contains("AndroidHostTest")) return@configureEach
-            // Les références font partie des entrées : une image changée relance la comparaison.
-            inputs.files(references.asFileTree).withPropertyName("capturesDeReference")
-            inputs.property("enregistrerCaptures", enregistrer)
-            systemProperty("roborazzi.test.record", enregistrer.get().toString())
-            systemProperty("roborazzi.test.verify", (!enregistrer.get()).toString())
-            systemProperty("roborazzi.test.compare", "false")
-            systemProperty("finbud.captures.dossier", references.asFile.absolutePath)
-            if (enregistrer.get()) outputs.upToDateWhen { false }
-            maxHeapSize = "2g"
+            configurerTextesTraduits()
         }
     }
 }

@@ -3,9 +3,11 @@ package app.finbud.designsystem.composants
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.finbud.designsystem.jetons.RayonsFinBud
 import app.finbud.designsystem.jetons.TaillesFinBud
 import app.finbud.designsystem.ressources.Res
@@ -87,13 +90,14 @@ fun CadreMascotte(
     ) {
         IconeFinBud(IconesFinBud.chat, null, c.texte2, taille = minOf(taille.largeur * PART_ICONE, 36.dp))
         if (taille.largeur >= LARGEUR_AVEC_LIBELLE) {
-            Text(
+            // Un seul mot, jamais coupé : il rétrécit si le texte d'Android est très grand (vu au lot 3, texte ×2).
+            BasicText(
                 stringResource(Res.string.mascotte_libelle),
-                style = FinBud.typo.etiquette,
-                color = c.texte2,
-                textAlign = TextAlign.Center,
+                style = FinBud.typo.etiquette.copy(color = c.texte2, textAlign = TextAlign.Center),
                 maxLines = 1,
-                modifier = Modifier.fillMaxWidth(),
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = FinBud.typo.etiquette.fontSize),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
             )
         }
     }

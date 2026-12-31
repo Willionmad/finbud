@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Profile (6.1) and Settings (6.13) texts in ENGLISH (A47). -->
+<resources>
+    <string name="retour">Back</string>
+
+    <string name="profil_titre">Profile</string>
+    <string name="profil_section_securite">SECURITY AND SUBSCRIPTION</string>
+    <string name="profil_securite">Security</string>
+    <string name="profil_abonnement">My subscription</string>
+    <string name="profil_section_preferences">PREFERENCES</string>
+    <string name="profil_parametres">Settings</string>
+    <string name="profil_parametres_avances">Advanced settings</string>
+    <string name="profil_section_donnees">MY DATA</string>
+    <string name="profil_sauvegarde">Backup and restore</string>
+    <string name="profil_aide">Help</string>
+    <string name="profil_version">Version %1$s</string>
+
+    <string name="parametres_titre">Settings</string>
+    <string name="parametres_section_affichage">DISPLAY AND ACCESSIBILITY</string>
+    <string name="theme_titre">Theme</string>
+    <string name="theme_clair">Light</string>
+    <string name="theme_sombre">Dark</string>
+    <string name="theme_automatique">Automatic</string>
+    <string name="theme_detail_clair">Always light</string>
+    <string name="theme_detail_sombre">Always dark</string>
+    <string name="theme_detail_automatique">Follows Android’s light or dark setting</string>
+    <string name="daltonien_titre">Colour-blind mode</string>
+    <string name="daltonien_detail">Adapted colours, stronger patterns and markers</string>
+    <string name="affichage_note">Changes apply straight away. Texts, icons and the Mascot stay the same.</string>
+    <string name="parametres_section_langue">LANGUAGE</string>
+    <string name="langue_titre">App language</string>
+    <string name="langue_telephone">Phone</string>
+    <string name="langue_francais">Français</string>
+    <string name="langue_anglais">English</string>
+    <string name="langue_detail_telephone">Follows the phone’s language (French if it isn’t available)</string>
+    <string name="langue_detail_choisie">The whole app is shown in this language</string>
+</resources>

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textes de la navigation, en FRANÇAIS (langue par défaut, A47). -->
+<resources>
+    <!-- Barre du bas (libellés courts, V2_03 §8). -->
+    <string name="onglet_accueil">Accueil</string>
+    <string name="onglet_projets">Projets</string>
+    <string name="onglet_scan">Scan</string>
+    <string name="onglet_stats">Stats</string>
+    <string name="onglet_profil">Profil</string>
+
+    <!-- Titres des écrans (V2_02). -->
+    <string name="ecran_accueil">Accueil</string>
+    <string name="ecran_projets">Mes projets</string>
+    <string name="ecran_statistiques">Statistiques</string>
+    <string name="ecran_profil">Profil</string>
+    <string name="ecran_viseur">Scanner un ticket</string>
+    <string name="ecran_notifications">Notifications</string>
+    <string name="ecran_coach">Coach et bilan de santé</string>
+    <string name="ecran_charges">Gestion des charges</string>
+    <string name="ecran_revenus">Mes revenus</string>
+    <string name="ecran_foyers">Foyers partagés</string>
+    <string name="ecran_bilan">Bilan</string>
+    <string name="ecran_portefeuilles">Portefeuilles et catégories</string>
+    <string name="ecran_sauvegarde">Sauvegarde et restauration</string>
+    <string name="ecran_securite">Sécurité</string>
+    <string name="ecran_abonnement">Mon abonnement</string>
+    <string name="ecran_parametres">Paramètres</string>
+    <string name="ecran_parametres_avances">Paramètres avancés</string>
+    <string name="ecran_aide">Aide</string>
+    <string name="ecran_calendrier">Calendrier</string>
+    <string name="ecran_detail_depense">Détail de la dépense</string>
+    <string name="ecran_liste_depenses">Liste des dépenses</string>
+    <string name="ecran_saisie_express">Saisie express</string>
+    <string name="ecran_detail_charge">Détail d’une charge</string>
+    <string name="ecran_creer_foyer">Créer un foyer</string>
+    <string name="ecran_rejoindre_foyer">Rejoindre un foyer</string>
+    <string name="ecran_depenses_communes">Dépenses communes</string>
+    <string name="ecran_regler_solde">Régler le solde</string>
+    <string name="ecran_historique_communes">Historique</string>
+
+    <!-- Écran pas encore construit. -->
+    <string name="bientot_titre">Bientôt ici</string>
+    <string name="bientot_explication">Cet écran arrive dans une prochaine version de FinBud.</string>
+
+    <!-- En-têtes et menu ☰ de l'accueil. -->
+    <string name="retour">Retour</string>
+    <string name="ouvrir_menu">Ouvrir le menu</string>
+    <string name="fermer_menu">Fermer le menu</string>
+    <string name="ouvrir_notifications">Notifications</string>
+    <string name="menu_titre">Menu</string>
+    <string name="menu_section_coach">MON COACH</string>
+    <string name="menu_section_budget">MON BUDGET</string>
+    <string name="menu_section_projets">PROJETS ET FOYER</string>
+    <string name="menu_section_donnees">DONNÉES</string>
+    <string name="menu_depenses_communes">Dépenses communes</string>
+</resources>

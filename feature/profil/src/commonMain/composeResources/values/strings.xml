@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textes du Profil (6.1) et des Paramètres (6.13), en FRANÇAIS (langue par défaut, A47). -->
+<resources>
+    <string name="retour">Retour</string>
+
+    <!-- 6.1 Profil (maquette F1). -->
+    <string name="profil_titre">Profil</string>
+    <string name="profil_section_securite">SÉCURITÉ ET ABONNEMENT</string>
+    <string name="profil_securite">Sécurité</string>
+    <string name="profil_abonnement">Mon abonnement</string>
+    <string name="profil_section_preferences">PRÉFÉRENCES</string>
+    <string name="profil_parametres">Paramètres</string>
+    <string name="profil_parametres_avances">Paramètres avancés</string>
+    <string name="profil_section_donnees">MES DONNÉES</string>
+    <string name="profil_sauvegarde">Sauvegarde et restauration</string>
+    <string name="profil_aide">Aide</string>
+    <string name="profil_version">Version %1$s</string>
+
+    <!-- 6.13 Paramètres, section Affichage (maquette F12, A39, A47). -->
+    <string name="parametres_titre">Paramètres</string>
+    <string name="parametres_section_affichage">AFFICHAGE ET ACCESSIBILITÉ</string>
+    <string name="theme_titre">Thème</string>
+    <string name="theme_clair">Clair</string>
+    <string name="theme_sombre">Sombre</string>
+    <string name="theme_automatique">Automatique</string>
+    <string name="theme_detail_clair">Toujours clair</string>
+    <string name="theme_detail_sombre">Toujours sombre</string>
+    <string name="theme_detail_automatique">Suit le réglage clair ou sombre d’Android</string>
+    <string name="daltonien_titre">Mode daltonien</string>
+    <string name="daltonien_detail">Couleurs adaptées, motifs et repères renforcés</string>
+    <string name="affichage_note">Le changement s’applique tout de suite. Textes, icônes et Mascotte ne changent pas.</string>
+    <string name="parametres_section_langue">LANGUE</string>
+    <string name="langue_titre">Langue de l’application</string>
+    <string name="langue_telephone">Téléphone</string>
+    <string name="langue_francais">Français</string>
+    <string name="langue_anglais">English</string>
+    <string name="langue_detail_telephone">Suit la langue du téléphone (français si elle n’est pas proposée)</string>
+    <string name="langue_detail_choisie">Toute l’application s’affiche dans cette langue</string>
+</resources>

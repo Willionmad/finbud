@@ -24,6 +24,9 @@
     <string name="etiquette_perso">PERSONAL</string>
 
     <string name="pave_effacer">Delete the last digit</string>
-    <string name="badge_non_lues">%1$s unread</string>
+    <plurals name="badge_non_lues">
+        <item quantity="one">%1$d unread</item>
+        <item quantity="other">%1$d unread</item>
+    </plurals>
     <string name="etat_selectionne">Selected</string>
 </resources>

@@ -3,6 +3,7 @@ package app.finbud.designsystem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -95,5 +96,54 @@ fun ComposeContentTestRule.capturerPlanche(
         config = c
         waitForIdle()
         onNodeWithTag(ETIQUETTE_PLANCHE).captureRoboImage(File(DOSSIER, "$planche/${c.nom}.png").path, OPTIONS)
+    }
+}
+
+/**
+ * Combinaisons pour un écran entier (moins nombreuses que pour une planche, pour garder un dépôt léger) :
+ * clair et sombre à 412 dp, puis les cas difficiles (360 dp, daltonien, texte ×1,5 et ×2).
+ */
+val CONFIGS_ECRAN: List<ConfigCapture> =
+    listOf(
+        ConfigCapture(sombre = false, daltonien = false, largeurDp = 412, echelleTexte = 1f),
+        ConfigCapture(sombre = true, daltonien = false, largeurDp = 412, echelleTexte = 1f),
+        ConfigCapture(sombre = false, daltonien = true, largeurDp = 360, echelleTexte = 1.5f),
+        ConfigCapture(sombre = true, daltonien = true, largeurDp = 360, echelleTexte = 2f),
+    )
+
+/** Hauteur d'écran simulée pour un écran entier (Pixel courant, en dp). */
+const val HAUTEUR_ECRAN_DP = 860
+
+/**
+ * Affiche un écran entier ([contenu] remplit un téléphone de [largeur]×[HAUTEUR_ECRAN_DP] dp) dans chaque
+ * combinaison et le compare à `captures-de-reference/<nom>/<combinaison>.png`. [avant] agit une fois sur l'écran
+ * (ouvrir un menu…) avant les captures.
+ */
+fun ComposeContentTestRule.capturerEcran(
+    nom: String,
+    configs: List<ConfigCapture> = CONFIGS_ECRAN,
+    avant: ComposeContentTestRule.() -> Unit = {},
+    contenu: @Composable () -> Unit,
+) {
+    var config by mutableStateOf(configs.first())
+    setContent {
+        val c = config
+        val densite = LocalDensity.current.density
+        CompositionLocalProvider(LocalDensity provides Density(densite, c.echelleTexte)) {
+            FinBudTheme(choix = if (c.sombre) ChoixTheme.SOMBRE else ChoixTheme.CLAIR, daltonien = c.daltonien) {
+                Box(
+                    Modifier
+                        .testTag(ETIQUETTE_PLANCHE)
+                        .size(c.largeurDp.dp, HAUTEUR_ECRAN_DP.dp)
+                        .background(FinBud.couleurs.fond),
+                ) { contenu() }
+            }
+        }
+    }
+    avant()
+    configs.forEach { c ->
+        config = c
+        waitForIdle()
+        onNodeWithTag(ETIQUETTE_PLANCHE).captureRoboImage(File(DOSSIER, "$nom/${c.nom}.png").path, OPTIONS)
     }
 }

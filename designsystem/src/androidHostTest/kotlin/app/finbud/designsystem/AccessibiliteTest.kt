@@ -188,6 +188,18 @@ class AccessibiliteTest {
             ).assertExists()
     }
 
+    /** Pluriel : « 1 non lue » au singulier (lot 3). */
+    @Test fun badgeAuSingulier() {
+        compose.setContent { FinBudTheme { BoutonRond(IconesFinBud.cloche, "Notifications", {}, badge = 1) } }
+        compose
+            .onNode(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.ContentDescription,
+                    listOf("Notifications, 1 non lue"),
+                ),
+            ).assertExists()
+    }
+
     /** Le texte agrandi ×2 ne fait pas déborder le montant du bandeau : il rétrécit pour tenir. */
     @Test fun montantTientATexteDouble() {
         compose.setContent {

@@ -20,6 +20,8 @@ import app.finbud.designsystem.jetons.TaillesFinBud
  */
 object IconesFinBud {
     val retour = icone("retour", "M15 5l-7 7 7 7")
+    val menu = icone("menu", "M4 7h16M4 12h16M4 17h16")
+    val fermer = icone("fermer", "M6 6l12 12M18 6L6 18")
     val chevronBas = icone("chevronBas", "M6 9l6 6 6-6")
     val chevronDroite = icone("chevronDroite", "M9 5l7 7-7 7")
     val plus = icone("plus", "M12 5v14M5 12h14")
