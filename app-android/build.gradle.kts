@@ -29,6 +29,14 @@ android {
         }
     }
 
+    packaging {
+        resources {
+            // Messages de vérification de certificats de BouncyCastle (108 Ko) : FinBud n'utilise que son Argon2id
+            // (DA-007, V2_28 §6). Inutiles dans l'APK.
+            excludes += "org/bouncycastle/x509/CertPathReviewerMessages*.properties"
+        }
+    }
+
     buildFeatures {
         buildConfig = true
     }
