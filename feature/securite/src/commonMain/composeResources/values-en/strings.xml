@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Security (6.3) and unlock (6.3b) texts, in ENGLISH (A47). Mockups F10 and L1. -->
+<resources>
+    <string name="retour">Back</string>
+    <string name="fermer">Close</string>
+    <string name="annuler">Cancel</string>
+
+    <!-- 6.3 Security (mockup F10). -->
+    <string name="securite_titre">Security</string>
+    <string name="section_verrouillage">APP LOCK</string>
+    <string name="code_titre">Security code</string>
+    <string name="code_active">On · %1$d digits</string>
+    <string name="code_desactive">Off · asked every time you open the app once turned on</string>
+    <string name="modifier_code">Change my code</string>
+    <string name="biometrie_titre">Biometrics</string>
+    <string name="biometrie_activee">On · your code stays the fallback</string>
+    <string name="biometrie_possible">Fingerprint or face, depending on your phone</string>
+    <string name="biometrie_sans_code">Turn on a security code first</string>
+    <string name="biometrie_indisponible">No fingerprint enrolled on this phone</string>
+    <string name="verrouiller_apres">Lock after</string>
+    <string name="delai_immediat">Immediately</string>
+    <string name="delai_une_minute">1 min</string>
+    <string name="delai_cinq_minutes">5 min</string>
+    <string name="delai_quinze_minutes">15 min</string>
+    <string name="note_essais">After 5 wrong codes, FinBud asks you to wait (30 s, then longer and longer). Nothing is erased.</string>
+    <string name="section_montants">AMOUNTS DISPLAY</string>
+    <string name="masquer_titre">Hide amounts when opening</string>
+    <string name="masquer_detail">The eye on the home screen shows them with one tap</string>
+    <string name="section_widget">PHONE HOME SCREEN WIDGET</string>
+    <string name="widget_titre">Show my balance in a widget</string>
+    <string name="widget_detail">Coming soon: your money left on your phone’s home screen</string>
+    <string name="widget_note">A widget can be seen without opening the app: it is off by default.</string>
+    <string name="pied_securite">Your code and settings stay on this phone. FinBud never sends them anywhere.</string>
+
+    <!-- “Before choosing your code” sheet (US-SEC-06). -->
+    <string name="avertissement_titre">Before choosing your code</string>
+    <string name="avertissement_texte">The code protects the data on this phone. FinBud does not know it and cannot recover it.</string>
+    <string name="avertissement_oubli">If you forget it, your data on this phone will no longer open. A backup lets you get it back.</string>
+    <string name="avertissement_compris">Got it, choose my code</string>
+    <string name="avertissement_sauvegarde">Make a backup first</string>
+
+    <!-- Code entry sheet. -->
+    <string name="saisie_nouveau">Choose your code</string>
+    <string name="saisie_confirmer">Confirm your code</string>
+    <string name="saisie_ancien">Enter your current code</string>
+    <string name="saisie_desactiver">Enter your code to turn it off</string>
+    <string name="longueur_quatre">4 digits</string>
+    <string name="longueur_six">6 digits</string>
+    <string name="points_description">%1$d of %2$d digits entered</string>
+    <string name="verification">Checking…</string>
+
+    <!-- Attempt messages (DA-008). -->
+    <string name="message_incorrect">Wrong code</string>
+    <plurals name="message_incorrect_restants">
+        <item quantity="one">Wrong code · %1$d try left before a wait</item>
+        <item quantity="other">Wrong code · %1$d tries left before a wait</item>
+    </plurals>
+    <string name="message_discordants">The two codes don’t match. Please start again.</string>
+    <string name="message_impossible">FinBud cannot check the code on this phone. Nothing is erased.</string>
+    <string name="message_empreinte_invalidee">A fingerprint was added to the phone: enter your code. You can turn the fingerprint back on in Security.</string>
+    <string name="attente_feuille">Too many tries. Try again in %1$s. Next wait if you get it wrong again: %2$s.</string>
+    <string name="duree_secondes">%1$d s</string>
+    <string name="duree_minutes">%1$d min</string>
+    <string name="duree_heures">%1$d h</string>
+
+    <!-- Announcements after an action. -->
+    <string name="annonce_code_enregistre">Code saved</string>
+    <string name="annonce_code_modifie">Code changed</string>
+    <string name="annonce_code_desactive">Code turned off</string>
+    <string name="annonce_empreinte_activee">Biometrics turned on</string>
+
+    <!-- 6.3b Unlock FinBud (mockup L1). -->
+    <string name="verrouille_titre">FinBud is locked</string>
+    <string name="verrouille_saisir">Enter your code (%1$d digits)</string>
+    <string name="verrouille_attente">Too many tries. Try again in:</string>
+    <string name="prochaine_attente">Next wait if you get it wrong again: %1$s</string>
+    <string name="rien_efface">Nothing is erased.</string>
+    <string name="empreinte_bouton">Unlock with fingerprint</string>
+</resources>

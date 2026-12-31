@@ -49,6 +49,7 @@ include(":data:settings")
 include(":designsystem")
 include(":feature:navigation")
 include(":feature:profil")
+include(":feature:securite")
 
 // Coque Android : démarrage de l'application.
 include(":app-android")

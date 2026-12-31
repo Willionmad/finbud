@@ -564,3 +564,59 @@
 - **Alternatives écartées** : relire la clé dans le trousseau à chaque activation (impossible au niveau Coffre sans redemander le code) ; donner aux écrans l'accès au trousseau (contraire aux couches).
 - **Conséquences** : la clé de la base est en mémoire pendant l'utilisation (déjà le cas de toute base ouverte) ; son effacement au verrouillage est à faire au lot 6.
 - **Preuves** : 5 tests sur le Pixel (code activé → verrouillée au lancement suivant, mauvais code puis bon code, chiffres saisis effacés, code de mauvaise forme ou base fermée refusés, désactivation, changement, empreinte indisponible sans capteur ni code).
+
+## DA-031 — Verrouillage après un délai : clé effacée de la mémoire, délai mesuré par l'horloge qui ne recule jamais
+
+- **Date** : 31/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 3, lot 6.
+- **Contexte** : V2_24 B.2 (« verrouillage immédiat / 1 / 5 / 15 min : clé effacée de la mémoire après le délai »), écran 6.3 (maquette F10, délai « 1 min » sélectionné par défaut), DA-030 (clé gardée en mémoire tant que la base est ouverte).
+- **Décision** :
+  - `ServiceBase` expose son **état en continu** (`etat`, flux) et gagne **`verrouiller()`** : base fermée, **clé de la base et sa forme hexadécimale donnée à SQLCipher mises à zéro** (pas seulement oubliées) ; l'état passe à « verrouillée » et la coque affiche 6.3b ; sans effet au niveau Appareil (pas de code) ;
+  - la forme `x'…'` de la clé est maintenant écrite **directement en octets** (plus de `String` intermédiaire, impossible à effacer) ;
+  - **`MinuterieVerrouillage`** (code commun) : au départ de FinBud (`onStop` de l'écran, sauf rotation ou changement de langue), une minuterie verrouille au bout du délai, même si l'utilisateur ne revient pas ; au retour (`onStart`), le temps passé dehors est mesuré avec **l'horloge depuis l'allumage** (`elapsedRealtime`, sommeil compris) : délai dépassé → verrouillage **avant le premier affichage** ;
+  - délai choisi dans 6.3 : **Immédiatement, 1 min (défaut), 5 min, 15 min** ; gardé avec « Masquer les montants à l'ouverture » (défaut : oui) dans le petit fichier de réglages d'Android (DA-025) : ce ne sont pas des données personnelles et le délai doit se lire sans la base ;
+  - après le déverrouillage, retour à l'accueil (maquette L1) : la pile des écrans est oubliée.
+- **Raisons** : la minuterie seule peut prendre du retard quand le téléphone dort ; la mesure au retour seule laisserait la clé en mémoire indéfiniment en arrière-plan ; les deux ensemble couvrent les deux cas.
+- **Alternatives écartées** : `ProcessLifecycleOwner` (une bibliothèque de plus pour une seule activité) ; heure affichée du téléphone (réglable) ; délai rangé dans la base (illisible quand elle est verrouillée).
+- **Conséquences** : SQLCipher garde ses propres copies internes de la clé tant que la connexion est ouverte : elles disparaissent à la fermeture, mais FinBud ne peut pas les mettre à zéro lui-même. L'aperçu de FinBud dans les applications récentes reste visible tant que les captures d'écran ne sont pas bloquées (réglage de 6.14, lot ultérieur).
+- **Preuves** : 6 tests sur le PC, verts (immédiatement, minuterie sans retour, retour avant le délai, téléphone endormi, retour sans départ, deux départs). Sur le Pixel, verts : verrouillage → base fermée, clé et forme hexadécimale à zéro, déverrouillage ; tests au doigt de l'utilisateur réussis (délai immédiat et 1 min, changement de langue sans verrouillage).
+
+## DA-032 — Essais du code : horloge qui ne recule jamais (compteur version 2)
+
+- **Date** : 31/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 3, lot 6 (point 72).
+- **Contexte** : DA-008 et DA-029 comptaient l'attente avec l'heure affichée du téléphone : la reculer ne donnait rien, mais l'**avancer** supprimait l'attente.
+- **Décision** :
+  - chaque échec est noté avec **trois valeurs** : heure affichée, **temps depuis l'allumage** (`elapsedRealtime`, non réglable) et **numéro d'allumage** (`Settings.Global.BOOT_COUNT`, lisible sans permission) ; compteur au format `v2;échecs;heure;allumage;temps` ;
+  - **même allumage** : seul le temps depuis l'allumage compte (changer l'heure ne change rien) ;
+  - **après un redémarrage** : on retient le plus petit des deux temps (heure affichée, temps depuis l'allumage), puis le compteur est **ramené sur l'allumage en cours** sans perdre le temps écoulé ; numéro d'allumage illisible : les deux horloges doivent être d'accord ;
+  - un compteur version 1 (lot 5) est lu comme datant d'un autre allumage.
+- **Raisons** : contourner l'attente demande maintenant d'attendre vraiment, ou de redémarrer le téléphone à chaque essai (et d'attendre quand même depuis l'allumage) ; règle pure, testée sur le PC.
+- **Alternatives écartées** : heure d'un serveur (FinBud fonctionne sans connexion) ; `/proc/sys/kernel/random/boot_id` (lecture bloquée sur certains téléphones).
+- **Conséquences** : au pire, une attente déjà commencée recommence après un redémarrage (jamais plus d'une heure) ; aucun blocage définitif, **rien n'est jamais effacé**.
+- **Preuves** : 10 tests sur le PC, verts (paliers, heure avancée d'un jour sans effet, heure reculée, redémarrage avec heure avancée, redémarrage honnête, numéro d'allumage illisible, ancien compteur, compteur abîmé → 1 h, forme du code). Sur le Pixel : numéro d'allumage lisible (test vert) ; attente après 5 codes faux essayée au doigt.
+
+## DA-033 — Enveloppe du code version 2 : génération de clé alternée, longueur du code
+
+- **Date** : 31/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 3, lot 6 (défaut trouvé dans DA-029).
+- **Contexte** : changer le code (désormais possible depuis 6.3) détruisait la clé du Keystore `finbud.coffre` **avant** d'écrire la nouvelle enveloppe : un téléphone éteint à ce moment-là laissait une enveloppe sans clé, donc des données perdues. L'écran 6.3b doit aussi connaître la longueur du code (4 ou 6 points) sans le demander.
+- **Décision** :
+  - fichier `finbud-enveloppe-code.bin` au **format version 2** : `[version = 2][génération 1 ou 2][longueur 4 ou 6]` puis l'enveloppe du Keystore de DA-027 ;
+  - deux clés du Keystore possibles, `finbud.coffre.1` et `finbud.coffre.2` : un nouveau code prend **l'autre génération** ; ordre : nouvelle clé, **nouveau fichier écrit d'un coup, puis seulement** ancienne clé détruite. Coupé à n'importe quel moment, le fichier désigne une clé présente ;
+  - la version 1 (lot 5, clé `finbud.coffre`, longueur inconnue → 6 affichés) reste lisible et passe en version 2 au prochain changement ; « effacer » détruit les trois clés possibles ;
+  - **« Modifier mon code »** vérifie d'abord le code actuel (`verifierCode`, un essai compté) avant de demander le nouveau ; `changerCode` l'exige encore (la sécurité ne dépend pas de l'écran).
+- **Raisons** : rétablit la règle de DA-008 « à aucun moment la clé n'est sans enveloppe » ; la longueur en clair ne révèle rien que l'écran ne montre déjà.
+- **Alternatives écartées** : un fichier séparé pour la longueur (deux écritures, donc un moment où elles se contredisent) ; demander l'ancien code à la fin (on taperait deux fois le nouveau code pour rien).
+- **Preuves** : 5 tests sur le PC, verts (format, lecture de la version 1, générations, fichiers abîmés, valeurs impossibles). Sur le Pixel, verts : changement → nouvelle clé et ancienne détruite, longueur retenue ; reste d'un changement interrompu sans gêne ; « Modifier mon code » essayé au doigt.
+
+## DA-034 — Écrans 6.3 et 6.3b : module `:feature:securite`, logique séparée du dessin
+
+- **Date** : 31/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 3, lot 6.
+- **Contexte** : maquettes couleur F10 (6.3) et L1 (6.3b), journal (lot 4 de l'étape 2), recommandations acceptées par l'utilisateur au départ du lot 6 (31/12) : lignes « Masquer les montants » et « Widget » affichées sans effet complet ; « Faire une sauvegarde d'abord » vers l'écran vide 6.4 ; pas de « Code oublié ? » avant l'étape 10.
+- **Décision** :
+  - nouveau module **`:feature:securite`** (règle des couches : ne voit que `core` et le design system) ; logique dans `ModeleSecurite` et `ModeleDeverrouillage`, testée sur le PC avec de faux services ; les chiffres restent dans des tableaux effaçables, vidés à la fermeture ;
+  - **6.3** : code (feuille « Avant de choisir votre code », puis choix et confirmation ; **6 chiffres proposés**, 4 possibles : V2_24 l'emporte sur la maquette qui montrait 4), modifier, désactiver (code exigé) ; biométrie (seulement avec un code, grisée sans empreinte enregistrée) ; délai de verrouillage ; « Masquer les montants » enregistré (l'accueil s'en servira) ; widget grisé « Bientôt » ; messages des essais et compte à rebours ;
+  - **6.3b** : Mascotte, points, messages (« Code incorrect », dès le 3e « il vous reste N essais », compte à rebours, « Rien n'est effacé »), pavé dans le bas de l'écran avec **touche d'empreinte** ; la fenêtre d'empreinte **s'ouvre d'elle-même** à l'arrivée sur l'écran (un geste de moins ; « Utiliser mon code » la ferme) ;
+  - design system : icône d'empreinte, pavé numérique avec touche d'empreinte facultative et état grisé (apparence existante inchangée).
+- **Raisons** : écrans fidèles aux maquettes validées ; tout ce qui touche au code passe par les services du lot 5 ; logique testable sans téléphone.
+- **Alternatives écartées** : écrans dans `:feature:profil` (6.3b n'appartient pas au Profil) ; fenêtre d'empreinte seulement au toucher (un geste de plus à chaque ouverture).
+- **Conséquences** : les 4 délais s'affichent les uns sous les autres (« Immédiatement » est trop long pour tenir sur une ligne avec les autres) ; « Code oublié ? » et la réactivation après restauration (bandeau, « Terminer ») arrivent avec 6.4 et l'étape 10.
+- **Preuves** : 14 tests de logique et 10 tests d'écran sur le PC, verts (captures clair, sombre, daltonien, grand texte, français et anglais ; activer le code au doigt simulé ; pavé bloqué pendant l'attente). Tests au doigt sur le Pixel réussis le 31/12 (vraie empreinte, ouverture automatique de sa fenêtre, codes faux et compte à rebours, modifier et désactiver).

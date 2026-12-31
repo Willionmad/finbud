@@ -14,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -29,8 +30,11 @@ class CoffreTest {
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val dossier = File(context.noBackupFilesDir, "tests-coffre")
     private var maintenant = 1_000_000L
+
+    // Même allumage tout au long du test : l'heure et le temps depuis l'allumage avancent ensemble.
+    private val horloge = HorlogeTelephone { InstantTelephone(maintenant, demarrage = 1, monotoneMs = maintenant) }
     private val trousseau =
-        Trousseau(dossier, prefixe = "test-coffre", horloge = { maintenant }, reglages = ReglagesArgon2id.MINIMUM_OWASP)
+        Trousseau(dossier, prefixe = "test-coffre", horloge = horloge, reglages = ReglagesArgon2id.MINIMUM_OWASP)
     private val code = "123456".encodeToByteArray()
     private val faux = "000000".encodeToByteArray()
 
@@ -85,7 +89,7 @@ class CoffreTest {
     @Test
     fun sansLaCleDuKeystoreMemeLeBonCodeEchoue() {
         activer()
-        CleKeystore.detruire("test-coffre.coffre")
+        CleKeystore.detruire(checkNotNull(trousseau.coffre.rangement.aliasActuel()))
         assertIs<EssaiCode.Illisible>(trousseau.ouvrirAvecCode(code))
     }
 
@@ -108,6 +112,42 @@ class CoffreTest {
         assertIs<EssaiCode.MauvaisCode>(trousseau.ouvrirAvecCode(code))
         val ouvert = assertIs<EssaiCode.Ouvert>(trousseau.ouvrirAvecCode("654321".encodeToByteArray()))
         assertContentEquals(cle, ouvert.cleBase)
+    }
+
+    @Test
+    fun changementAlterneLaCleDuKeystoreEtRetientLaLongueur() {
+        activer()
+        assertEquals(6, trousseau.longueurCode())
+        val premiere = checkNotNull(trousseau.coffre.rangement.aliasActuel())
+        assertIs<EssaiCode.Ouvert>(trousseau.changerCode(code, "4321".encodeToByteArray()))
+        val seconde = checkNotNull(trousseau.coffre.rangement.aliasActuel())
+        assertNotEquals(premiere, seconde, "le nouveau code doit avoir sa propre clé du Keystore")
+        assertFalse(CleKeystore.existe(premiere), "l'ancienne clé doit être détruite APRÈS l'écriture")
+        assertTrue(CleKeystore.existe(seconde))
+        assertEquals(4, trousseau.longueurCode())
+        assertIs<EssaiCode.Ouvert>(trousseau.ouvrirAvecCode("4321".encodeToByteArray()))
+    }
+
+    @Test
+    fun changementInterrompuLeFichierDesigneToujoursUneClePresente() {
+        activer()
+        val actuelle = checkNotNull(trousseau.coffre.rangement.aliasActuel())
+        // Reste d'un changement coupé avant l'écriture : une clé de l'autre génération traîne.
+        val autre = if (actuelle.endsWith(".1")) "test-coffre.coffre.2" else "test-coffre.coffre.1"
+        CleKeystore.creer(autre)
+        assertIs<EssaiCode.Ouvert>(trousseau.ouvrirAvecCode(code), "la clé restante ne gêne pas")
+        assertIs<EssaiCode.Ouvert>(trousseau.changerCode(code, "654321".encodeToByteArray()))
+        assertEquals(autre, trousseau.coffre.rangement.aliasActuel())
+        assertFalse(CleKeystore.existe(actuelle))
+        trousseau.effacer()
+        assertFalse(CleKeystore.existe(autre), "effacer détruit toutes les clés du code")
+    }
+
+    @Test
+    fun horlogeDuTelephoneLisible() {
+        val instant = HorlogeAndroid(context.contentResolver).maintenant()
+        assertTrue(instant.demarrage >= 1, "numéro d'allumage illisible : ${instant.demarrage}")
+        assertTrue(instant.monotoneMs > 0)
     }
 
     @Test
@@ -147,13 +187,17 @@ class CoffreTest {
 
     @Test
     fun mesureAvecLesReglagesDeFinBud() {
-        val vrai = Trousseau(dossier, prefixe = "test-coffre-vrai")
+        val vrai = Trousseau(dossier, prefixe = "test-coffre-vrai", horloge = HorlogeAndroid(context.contentResolver))
         try {
             val cle = vrai.creerCleDeBase()
             val activation = measureTimedValue { vrai.activerCode(code, cle) }.duration
             val (ouvert, ouverture) = measureTimedValue { vrai.ouvrirAvecCode(code) }
             assertIs<EssaiCode.Ouvert>(ouvert)
-            val niveau = CleKeystore.obtenir("test-coffre-vrai.coffre")?.let { CleKeystore.fiche(it).securityLevel }
+            val cleDuCode =
+                vrai.coffre.rangement
+                    .aliasActuel()
+                    ?.let { CleKeystore.obtenir(it) }
+            val niveau = cleDuCode?.let { CleKeystore.fiche(it).securityLevel }
             println(
                 "FinBud : code activé en ${activation.inWholeMilliseconds} ms, ouvert en " +
                     "${ouverture.inWholeMilliseconds} ms (64 Mio, t=3, p=1), clé du code au niveau $niveau",

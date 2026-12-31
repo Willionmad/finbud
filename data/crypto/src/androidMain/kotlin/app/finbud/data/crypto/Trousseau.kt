@@ -12,7 +12,7 @@ import java.io.File
 class Trousseau(
     dossier: File,
     prefixe: String = "finbud",
-    horloge: () -> Long = System::currentTimeMillis,
+    horloge: HorlogeTelephone,
     derivation: DerivationCode = Argon2idBouncyCastle,
     reglages: ReglagesArgon2id = ReglagesArgon2id.FINBUD,
 ) {
@@ -24,6 +24,9 @@ class Trousseau(
     fun cleExiste(): Boolean = appareil.cleExiste() || coffre.actif()
 
     fun codeActive(): Boolean = coffre.actif()
+
+    /** Longueur du code activé (4 ou 6), pour l'écran de déverrouillage ; `null` si inconnue. */
+    fun longueurCode(): Int? = coffre.longueur()
 
     fun creerCleDeBase(): ByteArray = appareil.creerCleDeBase()
 

@@ -6,6 +6,7 @@ import app.finbud.core.model.ServiceBase
 import app.finbud.core.model.ServiceLangue
 import app.finbud.core.model.ServiceSecurite
 import app.finbud.data.crypto.FenetreEmpreinte
+import app.finbud.data.crypto.HorlogeAndroid
 import app.finbud.data.crypto.TextesEmpreinte
 import app.finbud.data.crypto.Trousseau
 import app.finbud.data.database.ServiceBaseAndroid
@@ -56,11 +57,12 @@ interface GrapheApplication {
 
     /**
      * Le trousseau des clés (lots 4 et 5) : rangé dans le dossier privé « sans sauvegarde » d'Android, chaque
-     * enveloppe emballée par une clé du Keystore.
+     * enveloppe emballée par une clé du Keystore. Essais du code comptés avec l'horloge qui ne recule jamais (DA-032).
      */
     @SingleIn(AppScope::class)
     @Provides
-    fun fournirTrousseau(contexte: Context): Trousseau = Trousseau(File(contexte.noBackupFilesDir, "cles"))
+    fun fournirTrousseau(contexte: Context): Trousseau =
+        Trousseau(File(contexte.noBackupFilesDir, "cles"), horloge = HorlogeAndroid(contexte.contentResolver))
 
     /** Une seule session : la base ouverte et sa clé, partagées par l'ouverture et les réglages de sécurité. */
     @SingleIn(AppScope::class)

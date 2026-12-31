@@ -3,6 +3,8 @@ package app.finbud.core.model
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class BaseTest {
@@ -22,5 +24,15 @@ class BaseTest {
         assertNotEquals<ResultatCode>(ResultatCode.Attendre(30.seconds), ResultatCode.Juste)
         assertNotEquals<ResultatCode>(ResultatCode.Impossible, ResultatCode.Juste)
         assertEquals(4, ResultatEmpreinte.entries.size)
+    }
+
+    @Test
+    fun aucunEssaiFauxCinqEssaisLibres() {
+        val aucun = EtatEssaisCode.AUCUN
+        assertEquals(0, aucun.echecs)
+        assertEquals(Duration.ZERO, aucun.attente)
+        assertEquals(5, aucun.essaisAvantAttente)
+        assertEquals(Duration.ZERO, aucun.prochaineAttente)
+        assertEquals(EtatEssaisCode(5, 30.seconds, 0, 1.minutes), aucun.copy(5, 30.seconds, 0, 1.minutes))
     }
 }

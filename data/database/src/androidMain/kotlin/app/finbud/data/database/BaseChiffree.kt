@@ -17,10 +17,17 @@ object BaseChiffree {
 
     private val bibliothequeChargee by lazy { System.loadLibrary("sqlcipher") }
 
-    fun pilote(cle: ByteArray): SQLCipherDriver {
+    /**
+     * Pilote SQLCipher pour [cle]. La forme hexadécimale donnée à SQLCipher est remise à [garderCleBrute], pour être
+     * effacée au verrouillage (DA-031).
+     */
+    fun pilote(
+        cle: ByteArray,
+        garderCleBrute: (ByteArray) -> Unit = {},
+    ): SQLCipherDriver {
         require(cle.size == TAILLE_CLE) { "La clé de la base doit faire $TAILLE_CLE octets." }
         bibliothequeChargee
-        return SQLCipherDriver(cleBrute(cle), null, null)
+        return SQLCipherDriver(cleBrute(cle).also(garderCleBrute), null, null)
     }
 
     /** Ouvre (ou crée) la base chiffrée [fichier], avec mise à niveau protégée. */
@@ -31,8 +38,9 @@ object BaseChiffree {
         maintenantMs: Long,
         migrations: List<Migration> = MIGRATIONS,
         miseANiveau: MiseANiveau = MiseANiveau(fichier),
+        garderCleBrute: (ByteArray) -> Unit = {},
     ): Pair<FinBudBase, MiseANiveau.Rapport?> {
-        val pilote = pilote(cle)
+        val pilote = pilote(cle, garderCleBrute)
         fichier.parentFile?.mkdirs()
         return miseANiveau.executer(
             lireVersion = { pilote.lireVersion(fichier) },
@@ -45,13 +53,27 @@ object BaseChiffree {
         )
     }
 
-    /** 32 octets → texte `x'3fa9…'` (64 chiffres hexadécimaux), compris par SQLCipher comme clé brute. */
-    private fun cleBrute(cle: ByteArray): ByteArray {
-        val hex = cle.joinToString("") { (it.toInt() and OCTET).toString(BASE_16).padStart(2, '0') }
-        return "x'$hex'".toByteArray(Charsets.US_ASCII)
+    /**
+     * 32 octets → texte `x'3fa9…'` (64 chiffres hexadécimaux), compris par SQLCipher comme clé brute. Écrit
+     * directement en octets, sans passer par un `String` qu'on ne pourrait pas effacer.
+     */
+    internal fun cleBrute(cle: ByteArray): ByteArray {
+        val brute = ByteArray(PREFIXE.length + cle.size * 2 + 1)
+        var i = 0
+        PREFIXE.forEach { brute[i++] = it.code.toByte() }
+        cle.forEach { octet ->
+            val v = octet.toInt() and OCTET
+            brute[i++] = HEX[v shr DEMI_OCTET].code.toByte()
+            brute[i++] = HEX[v and MASQUE_BAS].code.toByte()
+        }
+        brute[i] = '\''.code.toByte()
+        return brute
     }
 
     private const val TAILLE_CLE = 32
     private const val OCTET = 0xFF
-    private const val BASE_16 = 16
+    private const val HEX = "0123456789abcdef"
+    private const val PREFIXE = "x'"
+    private const val DEMI_OCTET = 4
+    private const val MASQUE_BAS = 0x0F
 }

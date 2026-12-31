@@ -2,6 +2,7 @@ package app.finbud.data.database
 
 import android.content.Context
 import app.finbud.core.model.EtatBase
+import app.finbud.core.model.EtatEssaisCode
 import app.finbud.core.model.ProblemeBase
 import app.finbud.core.model.ResultatCode
 import app.finbud.core.model.ResultatEmpreinte
@@ -12,17 +13,21 @@ import app.finbud.data.crypto.Empreinte
 import app.finbud.data.crypto.EssaiCode
 import app.finbud.data.crypto.Trousseau
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.crypto.Cipher
 
 /**
- * Ouverture de la base (étape 3, lots 4 et 5).
+ * Ouverture de la base (étape 3, lots 4 à 6).
  *
  * - Premier lancement : une clé de base est tirée au hasard et rangée au niveau Appareil, puis la base est créée.
  * - Niveau Appareil : la clé sort de son enveloppe sans geste, la base s'ouvre.
- * - Niveau Coffre (code activé) : la base reste **verrouillée** jusqu'au bon code ou à l'empreinte.
+ * - Niveau Coffre (code activé) : la base reste **verrouillée** jusqu'au bon code ou à l'empreinte ; elle se
+ *   verrouille de nouveau après le délai choisi (DA-031), clé effacée de la mémoire.
  * - En cas de problème, **rien n'est effacé** ; une base présente sans clé lisible n'est jamais remplacée.
  */
 class ServiceBaseAndroid(
@@ -33,35 +38,29 @@ class ServiceBaseAndroid(
     private val fichier: File = context.getDatabasePath(BaseChiffree.NOM_FICHIER),
     private val horloge: () -> Long = System::currentTimeMillis,
 ) : ServiceBase {
+    private val etatInterne = MutableStateFlow<EtatBase>(EtatBase.EnCours)
+
+    override val etat: StateFlow<EtatBase> = etatInterne.asStateFlow()
+
     // Toute erreur devient un écran d'explication : l'application ne plante jamais au lancement à cause de la base.
     @Suppress("TooGenericExceptionCaught")
     override suspend fun ouvrir(): EtatBase =
-        session.verrou.withLock {
-            if (session.base != null) return@withLock EtatBase.Prete
-            withContext(Dispatchers.IO) {
-                try {
-                    when {
-                        trousseau.codeActive() -> {
-                            EtatBase.Verrouillee(trousseau.empreinte.activee() && empreinte.disponible())
+        session.verrou
+            .withLock {
+                if (session.base != null) return@withLock EtatBase.Prete
+                withContext(Dispatchers.IO) {
+                    try {
+                        when {
+                            trousseau.codeActive() -> verrouillee()
+                            trousseau.cleExiste() -> ouvrirAvec(trousseau.ouvrirSansGeste())
+                            fichier.exists() -> throw CleIllisible("Base présente sans clé : rien n'est remplacé.")
+                            else -> ouvrirAvec(trousseau.creerCleDeBase())
                         }
-
-                        trousseau.cleExiste() -> {
-                            ouvrirAvec(trousseau.ouvrirSansGeste())
-                        }
-
-                        fichier.exists() -> {
-                            throw CleIllisible("Base présente mais aucune clé : rien n'est remplacé.")
-                        }
-
-                        else -> {
-                            ouvrirAvec(trousseau.creerCleDeBase())
-                        }
+                    } catch (e: Exception) {
+                        EtatBase.Impossible(probleme(e))
                     }
-                } catch (e: Exception) {
-                    EtatBase.Impossible(probleme(e))
                 }
-            }
-        }
+            }.also { etatInterne.value = it }
 
     override suspend fun deverrouillerAvecCode(chiffres: CharArray): ResultatCode =
         avecCode(chiffres) { code ->
@@ -72,22 +71,53 @@ class ServiceBaseAndroid(
                     if (essai is EssaiCode.Ouvert) ouvrirOuImpossible(essai.cleBase) else essai.versEcran()
                 }
             }
+        }.also { if (it == ResultatCode.Juste) etatInterne.value = EtatBase.Prete }
+
+    override suspend fun deverrouillerAvecEmpreinte(): ResultatEmpreinte {
+        val resultat =
+            when (val preparation = trousseau.empreinte.preparerOuverture()) {
+                Empreinte.Preparation.Invalidee -> {
+                    ResultatEmpreinte.INVALIDEE
+                }
+
+                Empreinte.Preparation.NonActivee -> {
+                    ResultatEmpreinte.INDISPONIBLE
+                }
+
+                is Empreinte.Preparation.Prete -> {
+                    if (empreinte.disponible()) {
+                        ouvrirParEmpreinte(
+                            preparation.outil,
+                        )
+                    } else {
+                        ResultatEmpreinte.INDISPONIBLE
+                    }
+                }
+            }
+        when (resultat) {
+            ResultatEmpreinte.ACCEPTEE -> etatInterne.value = EtatBase.Prete
+
+            // Nouvelle empreinte ajoutée au téléphone : le bouton d'empreinte disparaît, le code est redemandé.
+            ResultatEmpreinte.INVALIDEE -> etatInterne.value = EtatBase.Verrouillee(empreinte = false)
+
+            else -> Unit
         }
+        return resultat
+    }
 
-    override suspend fun deverrouillerAvecEmpreinte(): ResultatEmpreinte =
-        when (val preparation = trousseau.empreinte.preparerOuverture()) {
-            Empreinte.Preparation.Invalidee -> {
-                ResultatEmpreinte.INVALIDEE
-            }
-
-            Empreinte.Preparation.NonActivee -> {
-                ResultatEmpreinte.INDISPONIBLE
-            }
-
-            is Empreinte.Preparation.Prete -> {
-                if (empreinte.disponible()) ouvrirParEmpreinte(preparation.outil) else ResultatEmpreinte.INDISPONIBLE
-            }
+    override suspend fun verrouiller() {
+        session.verrou.withLock {
+            if (session.base == null || !trousseau.codeActive()) return@withLock
+            withContext(Dispatchers.IO) { session.fermer() }
+            etatInterne.value = verrouillee()
         }
+    }
+
+    override suspend fun essais(): EtatEssaisCode = withContext(Dispatchers.IO) { trousseau.essaisPourEcran() }
+
+    override suspend fun longueurCode(): Int = withContext(Dispatchers.IO) { trousseau.longueurPourEcran() }
+
+    private fun verrouillee() = EtatBase.Verrouillee(trousseau.empreinte.activee() && empreinte.disponible())
 
     /** Fenêtre d'empreinte ; l'outil autorisé par la puce sort la clé de son enveloppe. */
     private suspend fun ouvrirParEmpreinte(outil: Cipher): ResultatEmpreinte {
@@ -105,14 +135,17 @@ class ServiceBaseAndroid(
         try {
             if (ouvrirAvec(cle) == EtatBase.Prete) ResultatCode.Juste else ResultatCode.Impossible
         } catch (_: Exception) {
+            cle.fill(0)
             ResultatCode.Impossible
         }
 
-    /** Ouvre la base avec [cle] ; la clé est gardée par la session (effacée au verrouillage, lot 6). */
+    /** Ouvre la base avec [cle] ; la session garde la clé et sa forme donnée à SQLCipher (effacées au verrouillage). */
     private suspend fun ouvrirAvec(cle: ByteArray): EtatBase =
         withContext(Dispatchers.IO) {
-            session.base = BaseChiffree.ouvrir(context, fichier, cle, horloge()).first
+            var brute: ByteArray? = null
+            session.base = BaseChiffree.ouvrir(context, fichier, cle, horloge(), garderCleBrute = { brute = it }).first
             session.cle = cle
+            session.cleBrute = brute
             EtatBase.Prete
         }
 
