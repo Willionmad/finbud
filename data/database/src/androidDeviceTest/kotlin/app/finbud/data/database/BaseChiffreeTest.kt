@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.finbud.core.model.EtatBase
 import app.finbud.core.model.ProblemeBase
 import app.finbud.data.crypto.DemandeEmpreinte
+import app.finbud.data.crypto.HorlogeAndroid
 import app.finbud.data.crypto.ReglagesArgon2id
 import app.finbud.data.crypto.Trousseau
 import kotlinx.coroutines.test.runTest
@@ -35,7 +36,13 @@ class BaseChiffreeTest {
     private val fichier = File(dossier, "test.db")
 
     // Réglages minimum OWASP pour aller vite ; les réglages de FinBud sont mesurés à part (CoffreTest).
-    private val trousseau = Trousseau(dossier, prefixe = "test-base", reglages = ReglagesArgon2id.MINIMUM_OWASP)
+    private val trousseau =
+        Trousseau(
+            dossier,
+            prefixe = "test-base",
+            horloge = HorlogeAndroid(context.contentResolver),
+            reglages = ReglagesArgon2id.MINIMUM_OWASP,
+        )
     private val session = SessionBase()
 
     /** Fausse fenêtre d'empreinte : toujours annulée (le vrai doigt se teste à la main, lot 6). */

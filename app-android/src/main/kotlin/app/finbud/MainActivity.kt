@@ -21,6 +21,7 @@ import app.finbud.core.model.DepotReglages
 import app.finbud.core.model.EtatBase
 import app.finbud.core.model.ServiceBase
 import app.finbud.core.model.ServiceLangue
+import app.finbud.core.model.ServiceSecurite
 import app.finbud.core.model.Theme
 import app.finbud.designsystem.theme.ChoixTheme
 import app.finbud.designsystem.theme.FinBudTheme
@@ -34,6 +35,10 @@ import app.finbud.feature.navigation.Navigateur
 import app.finbud.feature.profil.EcranParametres
 import app.finbud.feature.profil.EcranProfil
 import app.finbud.feature.profil.LigneProfil
+import app.finbud.feature.securite.EcranDeverrouillage
+import app.finbud.feature.securite.EcranSecurite
+import app.finbud.feature.securite.ModeleDeverrouillage
+import app.finbud.feature.securite.ModeleSecurite
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -61,17 +66,32 @@ class MainActivity : AppCompatActivity() {
             FinBudTheme(choix = choix, daltonien = reglages.daltonien) {
                 AvecBase(graphe.base) {
                     CoquilleFinBud { destination, navigateur ->
-                        Ecran(destination, navigateur, graphe.infos, graphe.reglages, graphe.langue)
+                        Ecran(destination, navigateur, graphe.infos, graphe.reglages, graphe.langue, graphe.securite)
                     }
                 }
             }
         }
     }
+
+    // Verrouillage après le délai (DA-031). Un changement de langue ou une rotation recrée l'écran sans le
+    // quitter : ce n'est pas un départ.
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) (application as FinBudApplication).minuterie.enArrierePlan()
+    }
+
+    // Avant le premier affichage : si le délai est dépassé, FinBud se verrouille sans montrer un instant les
+    // données (fermer la base prend quelques millisecondes).
+    override fun onStart() {
+        super.onStart()
+        runBlocking { (application as FinBudApplication).minuterie.auPremierPlan() }
+    }
 }
 
 /**
- * Ouvre la base au lancement, hors du fil de l'écran, puis affiche [contenu]. Si elle ne s'ouvre pas : écran
- * d'explication avec « Réessayer » (rien n'est effacé).
+ * Ouvre la base au lancement, hors du fil de l'écran, puis suit son état : prête → [contenu] ; verrouillée (code
+ * FinBud, au lancement ou après le délai) → 6.3b ; impossible → écran d'explication avec « Réessayer » (rien
+ * n'est effacé).
  */
 @Composable
 private fun AvecBase(
@@ -79,33 +99,31 @@ private fun AvecBase(
     contenu: @Composable () -> Unit,
 ) {
     var essai by remember { mutableIntStateOf(0) }
-    var etat by remember { mutableStateOf<EtatBase>(EtatBase.EnCours) }
-    LaunchedEffect(essai) { etat = service.ouvrir() }
+    LaunchedEffect(essai) { service.ouvrir() }
+    val etat by service.etat.collectAsState()
     when (val actuel = etat) {
         EtatBase.EnCours -> {
             EcranOuverture()
         }
 
+        // En quittant la composition, la coque oublie sa pile : après le déverrouillage, on repart de l'accueil (L1).
         EtatBase.Prete -> {
             contenu()
         }
 
-        // Code FinBud activé : l'écran de déverrouillage 6.3b arrive au lot 6. Au lot 5, le code ne peut pas encore
-        // être activé depuis l'interface : cet état n'apparaît pas.
         is EtatBase.Verrouillee -> {
-            EcranOuverture()
+            val portee = rememberCoroutineScope()
+            val modele = remember { ModeleDeverrouillage(service, portee, actuel.empreinte) }
+            EcranDeverrouillage(modele)
         }
 
         is EtatBase.Impossible -> {
-            EcranBaseImpossible(actuel.probleme, onReessayer = {
-                etat = EtatBase.EnCours
-                essai++
-            })
+            EcranBaseImpossible(actuel.probleme, onReessayer = { essai++ })
         }
     }
 }
 
-/** Les écrans qui ont déjà un contenu au lot 3 (Profil, Paramètres) ; les autres sont vides et titrés. */
+/** Les écrans qui ont déjà un contenu (Profil, Paramètres, Sécurité) ; les autres sont vides et titrés. */
 @Composable
 private fun Ecran(
     destination: Destination,
@@ -113,8 +131,25 @@ private fun Ecran(
     infos: InfosApplication,
     depot: DepotReglages,
     service: ServiceLangue,
+    securite: ServiceSecurite,
 ) {
     when (destination) {
+        Destination.SECURITE -> {
+            val portee = rememberCoroutineScope()
+            val modele = remember { ModeleSecurite(securite, portee) }
+            val reglages by depot.securite.collectAsState(null)
+            reglages?.let { actuels ->
+                EcranSecurite(
+                    modele = modele,
+                    reglages = actuels,
+                    onDelai = { portee.launch { depot.choisirDelai(it) } },
+                    onMasquerMontants = { portee.launch { depot.choisirMasquerMontants(it) } },
+                    onSauvegarde = { navigateur.ouvrir(Destination.SAUVEGARDE) },
+                    onRetour = navigateur::retour,
+                )
+            }
+        }
+
         Destination.PROFIL -> {
             EcranProfil(
                 infos.version,

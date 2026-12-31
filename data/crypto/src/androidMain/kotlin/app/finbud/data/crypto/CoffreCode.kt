@@ -6,35 +6,42 @@ import kotlin.time.Duration
 
 /**
  * Niveau Coffre (DA-008) : la clé de la base en **double enveloppe**. Dedans, scellée par une clé tirée du code
- * (Argon2id, [EnveloppeCode]) ; dehors, emballée par une clé du Keystore propre au code (`<préfixe>.coffre`).
- * Seule l'enveloppe extérieure est écrite : sans ce téléphone, impossible d'essayer les codes.
+ * (Argon2id, [EnveloppeCode]) ; dehors, emballée par une clé du Keystore propre au code. Seule l'enveloppe
+ * extérieure est écrite ([FichierCode], DA-033) : sans ce téléphone, impossible d'essayer les codes.
  *
- * @param horloge heure du téléphone en millisecondes (remplaçable dans les tests de la limite d'essais)
+ * @param horloge les horloges du téléphone (DA-032), remplaçables dans les tests de la limite d'essais
  */
 class CoffreCode(
     dossier: File,
     prefixe: String = "finbud",
-    private val horloge: () -> Long = System::currentTimeMillis,
+    private val horloge: HorlogeTelephone,
     private val derivation: DerivationCode = Argon2idBouncyCastle,
     private val reglages: ReglagesArgon2id = ReglagesArgon2id.FINBUD,
 ) {
-    private val alias = "$prefixe.coffre"
-    private val fichier = File(dossier, "$prefixe-enveloppe-code.bin")
+    internal val rangement = RangementCode(dossier, prefixe)
     private val fichierEssais = File(dossier, "$prefixe-essais-code.txt")
 
-    fun actif(): Boolean = fichier.exists()
+    fun actif(): Boolean = rangement.existe()
 
-    /** Scelle [cleBase] avec [code] (forme vérifiée), clé du Keystore et sel neufs ; compteur remis à zéro. */
+    /**
+     * Scelle [cleBase] avec [code] (forme vérifiée) ; clé du Keystore et sel neufs ; compteur remis à zéro.
+     * Ordre sûr (DA-033) : nouvelle clé dans l'AUTRE génération, nouveau fichier écrit d'un coup, PUIS seulement
+     * l'ancienne clé détruite. Coupé à n'importe quel moment, le fichier désigne toujours une clé présente.
+     */
     fun sceller(
         code: ByteArray,
         cleBase: ByteArray,
     ) {
         CodeFinBud.refus(code)?.let { throw IllegalArgumentException(it) }
+        val ancienne = rangement.lireOuNull()?.generation
+        val generation = FichierCode.suivante(ancienne)
         val interieure = EnveloppeCode.sceller(code, cleBase, reglages, derivation)
-        CleKeystore.detruire(alias)
-        val outil = CleKeystore.outilPourEnvelopper(CleKeystore.creer(alias))
-        ecrireAtomique(fichier, CleKeystore.envelopper(outil, interieure).enOctets())
-        ecrireEssais(EtatEssais())
+        CleKeystore.detruire(rangement.alias(generation)) // reste éventuel d'un changement interrompu
+        val outil = CleKeystore.outilPourEnvelopper(CleKeystore.creer(rangement.alias(generation)))
+        val enveloppe = CleKeystore.envelopper(outil, interieure)
+        rangement.ecrire(FichierCode(generation, code.size, enveloppe))
+        fichierEssais.ecrireEssais(EtatEssais())
+        if (ancienne != null) CleKeystore.detruire(rangement.alias(ancienne))
     }
 
     /**
@@ -47,8 +54,8 @@ class CoffreCode(
     fun essayer(code: ByteArray): EssaiCode {
         val refus = refusAvantEssai()
         if (refus != null) return refus
-        val tentative = EtatEssais(echecs = lireEssais().echecs + 1, dernierEchecMs = horloge())
-        ecrireEssais(tentative) // AVANT le calcul
+        val tentative = EtatEssais(lireEssais().echecs + 1, horloge.maintenant())
+        fichierEssais.ecrireEssais(tentative) // AVANT le calcul
         val faux = EssaiCode.MauvaisCode(tentative.echecs, LimiteEssais.attenteApres(tentative.echecs))
         // Code de forme impossible (5 chiffres…) : un code faux, compté comme les autres.
         return if (CodeFinBud.refus(code) != null) faux else verifier(code, faux)
@@ -56,22 +63,11 @@ class CoffreCode(
 
     /** Code non activé, clé du Keystore détruite, ou attente en cours : refus sans vérifier le code. */
     private fun refusAvantEssai(): EssaiCode? =
-        when {
-            !actif() -> {
-                EssaiCode.Illisible("code FinBud non activé")
-            }
-
-            !CleKeystore.existe(alias) -> {
-                EssaiCode.Illisible("clé du Keystore détruite")
-            }
-
-            else -> {
-                LimiteEssais
-                    .attenteRestante(lireEssais(), horloge())
-                    .takeIf { it > Duration.ZERO }
-                    ?.let { EssaiCode.Attendre(it) }
-            }
-        }
+        rangement.probleme()?.let { EssaiCode.Illisible(it) }
+            ?: LimiteEssais
+                .attenteRestante(lireEssais(), horloge.maintenant())
+                .takeIf { it > Duration.ZERO }
+                ?.let { EssaiCode.Attendre(it) }
 
     /** Enveloppe du Keystore ouverte, puis Argon2id (≈ 1 s) ; code juste → compteur remis à zéro. */
     private fun verifier(
@@ -86,7 +82,7 @@ class CoffreCode(
             }
         return when (val ouverture = EnveloppeCode.ouvrir(code, interieure, derivation)) {
             is EnveloppeCode.Ouverture.Ouverte -> {
-                ecrireEssais(EtatEssais())
+                fichierEssais.ecrireEssais(EtatEssais())
                 EssaiCode.Ouvert(ouverture.cleBase)
             }
 
@@ -100,24 +96,28 @@ class CoffreCode(
         }
     }
 
-    /** Nombre de codes faux d'affilée et attente restante (pour l'écran 6.3b, lot 6). */
+    /** Nombre de codes faux d'affilée et attente restante (écran 6.3b). */
     fun etatDesEssais(): Pair<Int, Duration> {
         val etat = lireEssais()
-        return etat.echecs to LimiteEssais.attenteRestante(etat, horloge())
+        return etat.echecs to LimiteEssais.attenteRestante(etat, horloge.maintenant())
     }
 
-    /** Supprime l'enveloppe, le compteur et la clé du Keystore du code. */
+    /** Longueur du code activé (4 ou 6), `null` si aucun code ou si elle n'est pas connue (fichier du lot 5). */
+    fun longueur(): Int? = if (actif()) rangement.lireOuNull()?.longueur else null
+
+    /** Supprime l'enveloppe, le compteur et toutes les clés du Keystore du code. */
     fun supprimer() {
-        fichier.delete()
         fichierEssais.delete()
-        CleKeystore.detruire(alias)
+        rangement.supprimer()
     }
 
     private fun ouvrirExterieure(): ByteArray {
-        val enveloppe = lireEnveloppe(fichier)
-        val cle = CleKeystore.obtenir(alias) ?: throw CleIllisible("Clé du Keystore du code introuvable.")
+        val lu = rangement.lire()
+        val cle =
+            CleKeystore.obtenir(rangement.alias(lu.generation))
+                ?: throw CleIllisible("Clé du Keystore du code introuvable.")
         return try {
-            CleKeystore.outilPourOuvrir(cle, enveloppe).doFinal(enveloppe.chiffre)
+            CleKeystore.outilPourOuvrir(cle, lu.enveloppe).doFinal(lu.enveloppe.chiffre)
         } catch (e: GeneralSecurityException) {
             throw CleIllisible("Enveloppe du code impossible à ouvrir (${e.javaClass.simpleName}).", e)
         }
@@ -125,18 +125,18 @@ class CoffreCode(
 
     /**
      * Compteur rangé dans le dossier privé sans sauvegarde. Abîmé, ou disparu alors que le code est activé →
-     * attente maximale (1 h). Heure reculée → l'attente repart de maintenant. La correction est enregistrée tout
-     * de suite, sinon l'attente repartirait à chaque lecture.
+     * attente maximale (1 h). Après un redémarrage, il est ramené sur l'allumage en cours (DA-032). La correction
+     * est enregistrée tout de suite, sinon l'attente repartirait à chaque lecture.
      */
     private fun lireEssais(): EtatEssais {
         if (!actif()) return EtatEssais()
-        val maintenant = horloge()
+        val maintenant = horloge.maintenant()
         val texte = if (fichierEssais.exists()) fichierEssais.readText() else null
         val lu = texte?.let { EtatEssais.depuisTexte(it, maintenant) } ?: EtatEssais.penaliteMax(maintenant)
-        val corrige = LimiteEssais.normaliser(lu, maintenant)
-        if (texte?.trim() != corrige.enTexte()) ecrireEssais(corrige)
+        val corrige = LimiteEssais.rebaser(lu, maintenant)
+        if (texte?.trim() != corrige.enTexte()) fichierEssais.ecrireEssais(corrige)
         return corrige
     }
-
-    private fun ecrireEssais(etat: EtatEssais) = ecrireAtomique(fichierEssais, etat.enTexte().encodeToByteArray())
 }
+
+private fun File.ecrireEssais(etat: EtatEssais) = ecrireAtomique(this, etat.enTexte().encodeToByteArray())

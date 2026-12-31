@@ -1,10 +1,12 @@
 package app.finbud.data.database
 
+import app.finbud.core.model.EtatEssaisCode
 import app.finbud.core.model.ResultatCode
 import app.finbud.core.model.ResultatEmpreinte
 import app.finbud.core.model.ServiceSecurite
 import app.finbud.data.crypto.CodeFinBud
 import app.finbud.data.crypto.DemandeEmpreinte
+import app.finbud.data.crypto.EssaiCode
 import app.finbud.data.crypto.Trousseau
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
@@ -23,6 +25,12 @@ class ServiceSecuriteAndroid(
 
     override fun empreinteActivee(): Boolean = trousseau.empreinte.activee()
 
+    override fun empreinteDisponible(): Boolean = empreinte.disponible()
+
+    override suspend fun essais(): EtatEssaisCode = withContext(Dispatchers.IO) { trousseau.essaisPourEcran() }
+
+    override suspend fun longueurCode(): Int = withContext(Dispatchers.IO) { trousseau.longueurPourEcran() }
+
     override suspend fun activerCode(chiffres: CharArray): Boolean =
         avecCode(chiffres) { code ->
             session.verrou.withLock {
@@ -30,6 +38,13 @@ class ServiceSecuriteAndroid(
                 if (cle == null || CodeFinBud.refus(code) != null || trousseau.codeActive()) return@withLock false
                 withContext(Dispatchers.Default) { trousseau.activerCode(code, cle) }
                 true
+            }
+        }
+
+    override suspend fun verifierCode(chiffres: CharArray): ResultatCode =
+        avecCode(chiffres) { code ->
+            withContext(Dispatchers.Default) {
+                trousseau.ouvrirAvecCode(code).also { if (it is EssaiCode.Ouvert) it.cleBase.fill(0) }.versEcran()
             }
         }
 

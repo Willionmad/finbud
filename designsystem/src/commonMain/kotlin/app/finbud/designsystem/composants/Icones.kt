@@ -68,6 +68,15 @@ object IconesFinBud {
             "M17.5 14a5 5 0 0 1 3 5",
         )
     val cadenas = icone("cadenas", "M6.5 11h11v8.5h-11z", "M9 11V8a3 3 0 0 1 6 0v3")
+    val empreinte =
+        icone(
+            "empreinte",
+            "M5 13.5V12a7 7 0 0 1 11.2-5.6",
+            "M18.6 9.5A7 7 0 0 1 19 12v1.5",
+            "M8.5 18.5A9 9 0 0 1 8 15.5V12a4 4 0 0 1 8 0v3",
+            "M12 12v3.5a8 8 0 0 0 1.6 4.5",
+            "M16 18.4a12 12 0 0 0 .4-1.9",
+        )
     val effacer =
         icone(
             "effacer",

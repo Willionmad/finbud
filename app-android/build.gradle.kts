@@ -50,6 +50,7 @@ dependencies {
     implementation(projects.designsystem)
     implementation(projects.feature.navigation)
     implementation(projects.feature.profil)
+    implementation(projects.feature.securite)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.runtime)
