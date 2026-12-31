@@ -3,6 +3,8 @@ package app.finbud.data.crypto
 import android.security.keystore.KeyInfo
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import java.io.File
+import java.security.GeneralSecurityException
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 
 /**
@@ -47,7 +49,11 @@ class Empreinte(
         cleBase: ByteArray,
     ) = ecrireAtomique(fichier, CleKeystore.envelopper(outilAutorise, cleBase).enOctets())
 
-    /** Étape 1 de l'ouverture : outil à faire autoriser par l'empreinte. */
+    /**
+     * Étape 1 de l'ouverture : outil à faire autoriser par l'empreinte. Jamais d'exception (revue de sécurité S4) :
+     * l'écran 6.3b demande l'empreinte de lui-même, un plantage ici empêcherait aussi de taper le code.
+     */
+    @Suppress("SwallowedException") // l'empreinte inutilisable laisse simplement la place au code
     fun preparerOuverture(): Preparation {
         val cle = CleKeystore.obtenir(alias)
         if (!fichier.exists() || cle == null) return Preparation.NonActivee
@@ -56,14 +62,34 @@ class Empreinte(
         } catch (_: KeyPermanentlyInvalidatedException) {
             desactiver() // règle V2_24 B.2 : nouvelle empreinte → on oublie l'empreinte, il faudra le code
             Preparation.Invalidee
+        } catch (_: CleIllisible) {
+            desactiver() // enveloppe abîmée : l'empreinte ne pourra plus jamais servir, il faudra le code
+            Preparation.NonActivee
+        } catch (_: GeneralSecurityException) {
+            Preparation.NonActivee // panne passagère du Keystore : pas d'empreinte cette fois, le code reste possible
         }
     }
 
-    /** Étape 2 : l'outil vient d'être autorisé par l'empreinte → la clé de la base sort de son enveloppe. */
-    fun terminerOuverture(outilAutorise: Cipher): ByteArray = outilAutorise.doFinal(lireEnveloppe(fichier).chiffre)
+    /**
+     * Étape 2 : l'outil vient d'être autorisé par l'empreinte → la clé de la base sort de son enveloppe.
+     * `null` si c'est impossible (revue de sécurité S4) ; une enveloppe abîmée désactive l'empreinte.
+     */
+    @Suppress("SwallowedException") // l'empreinte inutilisable laisse simplement la place au code
+    fun terminerOuverture(outilAutorise: Cipher): ByteArray? =
+        try {
+            outilAutorise.doFinal(lireEnveloppe(fichier).chiffre)
+        } catch (_: CleIllisible) {
+            desactiver()
+            null
+        } catch (_: AEADBadTagException) {
+            desactiver()
+            null
+        } catch (_: GeneralSecurityException) {
+            null
+        }
 
     fun desactiver() {
-        fichier.delete()
+        supprimerSurDisque(fichier)
         CleKeystore.detruire(alias)
     }
 

@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -110,6 +111,8 @@ fun EcranSecurite(
 ) {
     val c = FinBud.couleurs
     LaunchedEffect(modele) { modele.actualiser() }
+    // L'écran disparaît (verrouillage, retour) feuille ouverte : les codes déjà saisis sont effacés (revue S8).
+    DisposableEffect(modele) { onDispose { modele.fermer() } }
     Box(modifier.fillMaxSize()) {
         Column(
             Modifier

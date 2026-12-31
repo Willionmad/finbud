@@ -1,5 +1,6 @@
 # Intégration continue de FinBud (V2_24 C.9 et G.4) : à chaque envoi sur GitHub, les MÊMES vérifications
-# que sur le PC (./gradlew check assembleDebug), plus la recherche de secrets oubliés dans le code.
+# que sur le PC (./gradlew check assembleDebug), plus la recherche de secrets oubliés dans le code et l'analyse
+# du code par Semgrep. Gradle contrôle aussi l'empreinte de chaque dépendance (gradle/verification-metadata.xml).
 # Les actions sont figées par leur empreinte (SHA) : une action modifiée en douce ne peut pas s'exécuter.
 name: Vérifications
 
@@ -62,3 +63,30 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: 'false'
+
+  semgrep:
+    name: Analyse du code (Semgrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Semgrep (V2_06 §9, DA-035) : règles publiques, sans compte, sans envoi de statistiques (--metrics=off).
+    # Image figée par son empreinte.
+    container:
+      image: semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Règles : Kotlin, applications mobiles (MobSF), actions GitHub, secrets.
+      - name: Défauts de sécurité (avertissements et erreurs, bloquant)
+        run: >-
+          semgrep scan --metrics=off --disable-version-check
+          --config p/kotlin --config p/mobsfscan --config p/github-actions --config p/secrets
+          --severity WARNING --severity ERROR --error
+
+      # Rappels de bonnes pratiques (ex. : blocage des captures d'écran, prévu à l'écran 6.14) : affichés, non bloquants.
+      - name: Rappels de bonnes pratiques (pour information)
+        if: always()
+        run: >-
+          semgrep scan --metrics=off --disable-version-check
+          --config p/kotlin --config p/mobsfscan --config p/github-actions --config p/secrets
+          --severity INFO

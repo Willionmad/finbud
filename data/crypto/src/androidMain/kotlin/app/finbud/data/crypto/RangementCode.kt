@@ -58,7 +58,7 @@ internal class RangementCode(
 
     /** Supprime le fichier et toutes les clés du Keystore possibles. */
     fun supprimer() {
-        fichier.delete()
+        supprimerSurDisque(fichier)
         (FichierCode.GENERATIONS + FichierCode.GENERATION_ANCIENNE).forEach { CleKeystore.detruire(alias(it)) }
     }
 }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Version de développement seulement (app.finbud.dev) : un nom différent sur le téléphone, pour ne pas la
+     confondre avec la version publiée (app.finbud), installée à côté. -->
+<resources>
+    <string name="nom_app" translatable="false">FinBud Dev</string>
+</resources>

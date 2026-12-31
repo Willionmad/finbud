@@ -29,6 +29,15 @@ class EnveloppeCodeTest {
     }
 
     @Test
+    fun panneTechniqueNestPasUnMauvaisCode() {
+        // Revue de sécurité S5 : une panne (ici une clé tirée du code de 5 octets, que AES refuse) ne doit pas
+        // répondre « code incorrect » au bon code.
+        val octets = EnveloppeCode.sceller(code, cleBase, reglages, argon)
+        val enPanne = DerivationCode { _, _, _ -> ByteArray(5) }
+        assertIs<EnveloppeCode.Ouverture.Illisible>(EnveloppeCode.ouvrir(code, octets, enPanne))
+    }
+
+    @Test
     fun deuxScellementsDuMemeCodeSontDifferents() {
         val a = EnveloppeCode.sceller(code, cleBase, reglages, argon)
         val b = EnveloppeCode.sceller(code, cleBase, reglages, argon)

@@ -64,3 +64,18 @@ Java : celui d'Android Studio (`JAVA_HOME="C:\Program Files\Android\Android Stud
 - Renovate propose les mises à jour (`renovate.json`) : jamais de fusion automatique ; chaque proposition passe par
   une CI verte et l'accord de l'utilisateur.
 - Ne jamais mettre de secret dans Git (gitleaks le vérifie dans la CI).
+
+## Empreintes des dépendances et analyses de sécurité (DA-035)
+
+- `gradle/verification-metadata.xml` : empreinte SHA-256 de tout ce que Gradle télécharge. Une dépendance ajoutée
+  ou mise à jour (y compris par Renovate) **fait échouer la construction** tant que ses empreintes ne sont pas
+  écrites. Pour les régénérer, après accord de l'utilisateur sur la mise à jour :
+  `./gradlew --write-verification-metadata sha256 check assembleDebug assembleRelease bundleRelease assembleAndroidTest`
+  puis, si l'outil Android (AGP) a changé de version, ajouter à la main l'empreinte de `aapt2-<version>-linux.jar`
+  (Google Maven ; la CI tourne sous Linux, le PC sous Windows), et de même pour toute autre pièce `-windows`
+  nouvelle. Ne jamais accepter une empreinte sans savoir d'où vient le fichier.
+- Tests sur le téléphone : leurs outils (Unified Test Platform) sont aussi vérifiés ; s'ils manquent, relancer les
+  tests avec `--write-verification-metadata sha256`.
+- `osv-scanner.toml` : failles connues mises de côté, **seulement** pour des paquets absents de l'APK
+  (`./gradlew :app-android:dependencies --configuration releaseRuntimeClasspath`), toujours avec une raison et une
+  date d'expiration. Semgrep ne tourne que dans la CI (mal pris en charge sous Windows).

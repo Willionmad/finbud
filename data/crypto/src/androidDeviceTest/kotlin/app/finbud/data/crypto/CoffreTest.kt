@@ -9,6 +9,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.concurrent.thread
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -168,6 +169,37 @@ class CoffreTest {
         assertFailsWith<CleIllisible> { trousseau.ouvrirSansGeste() }
         assertIs<EssaiCode.Ouvert>(trousseau.ouvrirAvecCode(code))
         assertFalse(trousseau.appareil.cleExiste(), "l'enveloppe Appareil restante doit être supprimée")
+    }
+
+    @Test
+    fun enveloppeDEmpreinteAbimeeLeCodeResteSeulPossible() {
+        // Revue de sécurité S4 : fichier de l'empreinte vide (coupure, disque abîmé). Avant : exception, donc plantage
+        // de 6.3b avant que le pavé soit utilisable. Maintenant : l'empreinte est mise de côté, le code ouvre.
+        activer()
+        trousseau.empreinte.preparerActivation() // clé de l'empreinte créée (sans doigt, pas d'enveloppe)
+        File(dossier, "test-coffre-enveloppe-empreinte.bin").writeBytes(ByteArray(0))
+        assertTrue(trousseau.empreinte.activee())
+        assertEquals(Empreinte.Preparation.NonActivee, trousseau.empreinte.preparerOuverture())
+        assertFalse(trousseau.empreinte.activee(), "l'empreinte abîmée doit être mise de côté")
+        assertIs<EssaiCode.Ouvert>(trousseau.ouvrirAvecCode(code))
+    }
+
+    @Test
+    fun panneTechniqueNiCodeFauxNiEssaiCompte() {
+        // Revue de sécurité S5 : chiffrement en panne (clé tirée du code de 5 octets) avec le BON code.
+        activer()
+        val enPanne =
+            CoffreCode(dossier, "test-coffre", horloge, { _, _, _ -> ByteArray(5) }, ReglagesArgon2id.MINIMUM_OWASP)
+        assertIs<EssaiCode.Illisible>(enPanne.essayer(code))
+        assertEquals(0 to Duration.ZERO, trousseau.coffre.etatDesEssais(), "une panne ne compte pas comme un essai")
+    }
+
+    @Test
+    fun deuxEssaisEnMemeTempsComptentDeuxEchecs() {
+        // Revue de sécurité S10 : le compteur est lu, augmenté et réécrit sans qu'un autre essai s'intercale.
+        activer()
+        List(2) { thread { trousseau.ouvrirAvecCode(faux) } }.forEach { it.join() }
+        assertEquals(2, trousseau.coffre.etatDesEssais().first)
     }
 
     @Test

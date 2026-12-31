@@ -99,7 +99,6 @@ object LimiteEssais {
     ): Duration {
         val mur = (maintenant.murMs - etat.murMs).coerceAtLeast(0)
         val monotoneValide = etat.monotoneMs >= 0 && maintenant.monotoneMs >= etat.monotoneMs
-        val allumageInconnu = etat.demarrage == DEMARRAGE_INCONNU || maintenant.demarrage == DEMARRAGE_INCONNU
         val ms =
             when {
                 // Même allumage : seule l'horloge qui ne recule jamais compte.
@@ -107,12 +106,15 @@ object LimiteEssais {
                     maintenant.monotoneMs - etat.monotoneMs
                 }
 
-                // Numéro d'allumage illisible : les deux horloges doivent être d'accord.
-                monotoneValide && allumageInconnu -> {
+                // Numéro d'allumage illisible ou changé alors que l'horloge depuis l'allumage a continué d'avancer :
+                // jamais plus que ce que cette horloge prouve. Le numéro d'allumage est un réglage du téléphone
+                // qu'un PC branché pourrait modifier (revue de sécurité S2, clôture de l'étape 3).
+                monotoneValide -> {
                     minOf(mur, maintenant.monotoneMs - etat.monotoneMs)
                 }
 
-                // Redémarrage (ou ancien compteur) : jamais plus que le temps depuis l'allumage.
+                // Vrai redémarrage (l'horloge depuis l'allumage est repartie de zéro) ou ancien compteur : jamais
+                // plus que le temps depuis l'allumage.
                 else -> {
                     minOf(mur, maintenant.monotoneMs.coerceAtLeast(0))
                 }

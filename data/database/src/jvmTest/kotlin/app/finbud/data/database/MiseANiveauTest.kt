@@ -135,4 +135,42 @@ class MiseANiveauTest {
             assertFalse(miseANiveau.copie.exists())
             assertFalse(File(dossier, miseANiveau.copie.name + ".tmp").exists())
         }
+
+    @Test
+    fun copieImpossibleASupprimerEchecClairPuisReprise() =
+        runTest {
+            // Revue de sécurité S11 : la migration réussit mais la copie ne part pas. Échec clair, base fermée…
+            baseALaVersion(1)
+            var fermee = false
+            val bloquee = MiseANiveau(fichier, versionCible = 2, supprimer = { false })
+            assertFailsWith<MiseANiveauImpossible> {
+                bloquee.executer({ pilote.lireVersion(fichier) }, fermer = { fermee = true }) {
+                    executerSql("PRAGMA user_version = 2")
+                }
+            }
+            assertTrue(fermee, "la base ouverte doit être fermée")
+            assertTrue(bloquee.copie.exists())
+            // … puis, au lancement suivant, la copie est remise et la mise à niveau refaite : rien n'est perdu.
+            val miseANiveau = MiseANiveau(fichier, versionCible = 2)
+            val (_, rapport) =
+                miseANiveau.executer(
+                    { pilote.lireVersion(fichier) },
+                ) { executerSql("PRAGMA user_version = 2") }
+            assertEquals(1, rapport?.de)
+            assertFalse(miseANiveau.copie.exists())
+            assertEquals(2, pilote.lireVersion(fichier))
+        }
+
+    @Test
+    fun copieVideJamaisRemiseALaPlaceDeLaBase() =
+        runTest {
+            // Revue de sécurité S3 : après une coupure brutale, une copie vide ne doit pas remplacer la vraie base.
+            baseALaVersion(1)
+            val avant = fichier.readBytes()
+            val miseANiveau = MiseANiveau(fichier, versionCible = 1)
+            miseANiveau.copie.writeBytes(ByteArray(0))
+            assertFalse(miseANiveau.reprendreSiInterrompue())
+            assertContentEquals(avant, fichier.readBytes())
+            assertFalse(miseANiveau.copie.exists())
+        }
 }
