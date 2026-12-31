@@ -1,3 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android shell texts in ENGLISH (A47). The app name is the same in every language. -->
-<resources />
+<resources>
+    <!-- Android fingerprint window (step 3, batch 5, DA-001). -->
+    <string name="empreinte_titre">Unlock FinBud</string>
+    <string name="empreinte_sous_titre">Place your finger on the sensor</string>
+    <string name="empreinte_annuler">Use my code</string>
+</resources>

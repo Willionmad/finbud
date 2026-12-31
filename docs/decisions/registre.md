@@ -532,3 +532,35 @@
 - **Alternatives écartées** : créer dès maintenant les tables des dépenses (forme figée trop tôt) ; proposer d'effacer et repartir à zéro (prévu plus tard, point 72, avec confirmation) ; ouvrir la base de façon bloquante avant le premier affichage.
 - **Conséquences** : version publiée de 10,6 Mio, dont 7,4 Mio de SQLCipher pour 4 architectures de processeur (Google Play n'envoie que la bonne, environ 2 Mio) ; le point « taille de l'APK » reste prévu en fin d'étape 3. Aucune permission ajoutée.
 - **Preuves** : 10 tests sur le PC (base neuve, réouverture, schéma exporté, version future refusée intacte, migration réussie, **migration en panne remise comme avant**, place insuffisante, reprise après interruption) ; 7 tests sur le Pixel (fichier illisible comme SQLite ordinaire, mauvaise clé refusée, réouverture et durée, premier lancement puis relance, clé disparue → rien d'effacé, version future refusée, migration en panne sur base chiffrée) ; faute volontaire : remise en place retirée → le test de la migration en panne échoue.
+
+## DA-029 — Niveau Coffre et empreinte dans l'application : trois enveloppes, formats version 1, ordre sûr
+
+- **Date** : 31/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 3, lot 5.
+- **Contexte** : V2_24 B.2, DA-001 (fenêtre d'empreinte d'Android), DA-007 (Argon2id), DA-008 (double enveloppe, essais limités). Les formats du spike étaient « à reprendre ou versionner à l'étape 3 ». Recommandations acceptées par l'utilisateur le 31/12 : empreinte réelle testée au doigt au lot 6 (pas d'écran de test jetable) ; heure du téléphone pour l'attente comme dans DA-008 (horloge qui ne recule pas : lot 6) ; cryptography-kotlin pour l'enveloppe intérieure, en code commun.
+- **Décision** :
+  - **trois enveloppes possibles de la même clé de base**, dans `noBackupFilesDir/cles` : Appareil (DA-027), **code** (`finbud-enveloppe-code.bin`), **empreinte** (`finbud-enveloppe-empreinte.bin`) ; classe `Trousseau` qui garantit l'ordre ;
+  - **enveloppe du code** : intérieure au **format version 1 figé** de 83 octets (`[version][mémoire Kio ×4][t][p][sel 16][numéro unique 12][clé chiffrée + sceau 32 + 16]`, en-tête scellé), AES-256-GCM par **cryptography-kotlin 0.6.0** (code commun, prêt pour iOS), clé tirée du code par **Argon2id BouncyCastle 1.87** (64 Mio, t=3, p=1 ; réglages enregistrés, plafonds vérifiés **avant** tout calcul) ; extérieure = enveloppe version 1 de DA-027, clé du Keystore `finbud.coffre` (StrongBox puis TEE) ;
+  - **ordre sûr** : activation → enveloppe du code écrite **puis** niveau Appareil supprimé ; désactivation (code exigé) → niveau Appareil recréé **puis** code et empreinte supprimés ; changement (ancien code exigé, compte comme un essai) → clé du Keystore et sel neufs ; une enveloppe Appareil restée après une coupure est supprimée au premier bon code (le code fait foi) ;
+  - **essais** : règle de DA-008 inchangée (5 libres, puis 30 s à 1 h ; compteur enregistré avant le calcul ; compteur absent ou abîmé → 1 h ; code de forme impossible compté) ;
+  - **empreinte** : clé du Keystore `finbud.empreinte`, empreinte « forte » à **chaque** usage, détruite par l'ajout d'une empreinte au téléphone (FinBud redemande alors le code) ; n'existe qu'en plus du code ; fenêtre d'Android sans `androidx.biometric`, textes fournis par l'application (français et anglais), bouton « Utiliser mon code » ; permission `USE_BIOMETRIC` ajoutée à la liste ;
+  - le code circule en tableaux effacés après usage, jamais en `String` ;
+  - messages de certificats de BouncyCastle (108 Ko) **retirés de l'APK**.
+- **Raisons** : reprend les mécanismes prouvés aux spikes S1 et S2 en leur donnant des formats versionnés et un ordre vérifié par des tests ; garde le chiffrement commun prêt pour iOS.
+- **Alternatives écartées** : `androidx.biometric` (DA-001) ; chiffrement de l'enveloppe intérieure par JCA seul (code propre à Android) ; écran de test jetable pour l'empreinte (refusé par A52).
+- **Conséquences** : code oublié sans sauvegarde = données perdues (avertissement à l'activation, écran 6.3 au lot 6) ; la fenêtre d'empreinte est créée avec le contexte de l'application, à confirmer au doigt au lot 6 ; cryptography-kotlin dans la version publiée à essayer sur le téléphone en fin d'étape 3.
+- **Preuves** : 15 tests sur le PC (exemples officiels RFC 9106 et implémentation de référence, enveloppe du code, règle des essais) ; 17 nouveaux tests sur le Pixel, tous verts (activation, 5 essais puis attente, bon code refusé pendant l'attente, compteur effacé → 1 h, sans la clé du Keystore même le bon code échoue, enveloppe modifiée refusée, changement, désactivation, activation interrompue, règles de la clé d'empreinte et refus sans doigt, Argon2id identique au PC) ; mesures sur le Pixel : **activation 1,3 s, ouverture 1,1 s**, clé du code dans la **StrongBox** ; faute volontaire : contrôle des réglages affaiblis retiré → test rouge.
+
+## DA-030 — Base verrouillée au lancement, services de sécurité, clé gardée en mémoire tant que la base est ouverte
+
+- **Date** : 31/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 3, lot 5.
+- **Contexte** : avec le code activé, la base ne peut plus s'ouvrir seule au lancement. Les écrans 6.3 (Sécurité) et 6.3b (déverrouillage) arrivent au lot 6 et ne doivent voir ni la clé ni les fichiers.
+- **Décision** :
+  - nouvel état **`EtatBase.Verrouillee(empreinte)`** dans `:core:model` ; `ServiceBase` gagne « déverrouiller avec le code » et « déverrouiller avec l'empreinte » ;
+  - nouvelle interface **`ServiceSecurite`** (activer, changer, désactiver le code ; activer, désactiver l'empreinte), réalisée par `ServiceSecuriteAndroid` ; résultats simples pour les écrans (`ResultatCode` : juste, faux avec nombre d'échecs et attente, attendre, impossible ; `ResultatEmpreinte`) ;
+  - une **`SessionBase`** unique (Metro) garde la base ouverte et **sa clé en mémoire tant que la base est ouverte** (nécessaire pour activer le code ou l'empreinte) ; le verrouillage après un délai effacera cette clé au lot 6 ;
+  - Argon2id (≈ 1 s) calculé hors du fil de l'écran ;
+  - au lot 5, l'état « verrouillée » affiche l'écran de lancement : il ne peut pas apparaître, le code ne pouvant pas encore être activé depuis l'interface.
+- **Raisons** : les écrans du lot 6 n'auront qu'à appeler ces deux interfaces ; tout le reste est déjà testé sur le Pixel.
+- **Alternatives écartées** : relire la clé dans le trousseau à chaque activation (impossible au niveau Coffre sans redemander le code) ; donner aux écrans l'accès au trousseau (contraire aux couches).
+- **Conséquences** : la clé de la base est en mémoire pendant l'utilisation (déjà le cas de toute base ouverte) ; son effacement au verrouillage est à faire au lot 6.
+- **Preuves** : 5 tests sur le Pixel (code activé → verrouillée au lancement suivant, mauvais code puis bon code, chiffres saisis effacés, code de mauvaise forme ou base fermée refusés, désactivation, changement, empreinte indisponible sans capteur ni code).

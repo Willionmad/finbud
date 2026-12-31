@@ -3,5 +3,9 @@
 # Toute permission absente de cette liste fait échouer la construction (tâche verifierManifeste).
 #
 # Étape 3, lot 1 : AUCUNE permission. Elles arriveront une par une, chacune examinée :
-#   USE_BIOMETRIC (lot 5, DA-001), CAMERA (étape 8), INTERNET et ACCESS_NETWORK_STATE (étape 9, DA-012),
+#   CAMERA (étape 8), INTERNET et ACCESS_NETWORK_STATE (étape 9, DA-012),
 #   RECEIVE_BOOT_COMPLETED (rappels), POST_NOTIFICATIONS (étape 10), WAKE_LOCK (à confirmer, étape 10).
+
+# Étape 3, lot 5 : fenêtre d'empreinte intégrée à Android (DA-001). Permission « normale » : aucune fenêtre
+# d'autorisation pour l'utilisateur.
+android.permission.USE_BIOMETRIC # empreinte FinBud, en plus du code (V2_24 B.2)

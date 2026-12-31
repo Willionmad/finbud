@@ -6,7 +6,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.finbud.core.model.EtatBase
 import app.finbud.core.model.ProblemeBase
-import app.finbud.data.crypto.TrousseauKeystore
+import app.finbud.data.crypto.DemandeEmpreinte
+import app.finbud.data.crypto.ReglagesArgon2id
+import app.finbud.data.crypto.Trousseau
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -14,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.security.SecureRandom
+import javax.crypto.Cipher
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -30,11 +33,23 @@ class BaseChiffreeTest {
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val dossier = File(context.noBackupFilesDir, "tests-base")
     private val fichier = File(dossier, "test.db")
-    private val trousseau = TrousseauKeystore(dossier, prefixe = "test-base")
+
+    // Réglages minimum OWASP pour aller vite ; les réglages de FinBud sont mesurés à part (CoffreTest).
+    private val trousseau = Trousseau(dossier, prefixe = "test-base", reglages = ReglagesArgon2id.MINIMUM_OWASP)
+    private val session = SessionBase()
+
+    /** Fausse fenêtre d'empreinte : toujours annulée (le vrai doigt se teste à la main, lot 6). */
+    private val sansEmpreinte =
+        object : DemandeEmpreinte {
+            override fun disponible() = false
+
+            override suspend fun demander(outil: Cipher): Cipher? = null
+        }
 
     private fun nouvelleCle() = ByteArray(32).also { SecureRandom().nextBytes(it) }
 
-    private fun service() = ServiceBaseAndroid(context, trousseau, fichier, horloge = { 1_000 })
+    private fun service(s: SessionBase = SessionBase()) =
+        ServiceBaseAndroid(context, trousseau, sansEmpreinte, s, fichier, horloge = { 1_000 })
 
     @Before
     fun preparer() {
@@ -82,16 +97,17 @@ class BaseChiffreeTest {
             assertEquals(EtatBase.Prete, service().ouvrir())
             assertTrue(trousseau.cleExiste())
             assertTrue(fichier.exists())
-            val second = service()
+            val second = service(session)
             assertEquals(EtatBase.Prete, second.ouvrir())
             assertEquals(EtatBase.Prete, second.ouvrir()) // déjà ouverte : sans effet
-            second.ouverte?.close()
+            session.ouverte?.close()
         }
 
     @Test
     fun cleDisparueRienNEstEfface() =
         runTest {
-            service().apply { ouvrir() }.ouverte?.close()
+            service(session).ouvrir()
+            session.ouverte?.close()
             val avant = fichier.readBytes()
             trousseau.effacer() // crypto-effacement : la clé n'existe plus
             assertEquals(EtatBase.Impossible(ProblemeBase.CLE_ILLISIBLE), service().ouvrir())
@@ -102,8 +118,9 @@ class BaseChiffreeTest {
     @Test
     fun baseDUneVersionFutureRefusee() =
         runTest {
-            service().apply { ouvrir() }.ouverte?.close()
-            val pilote = BaseChiffree.pilote(trousseau.ouvrirCleDeBase())
+            service(session).ouvrir()
+            session.ouverte?.close()
+            val pilote = BaseChiffree.pilote(trousseau.ouvrirSansGeste())
             pilote.open(fichier.path).apply {
                 execSQL("PRAGMA user_version = 99")
                 close()

@@ -90,6 +90,12 @@ private fun AvecBase(
             contenu()
         }
 
+        // Code FinBud activé : l'écran de déverrouillage 6.3b arrive au lot 6. Au lot 5, le code ne peut pas encore
+        // être activé depuis l'interface : cet état n'apparaît pas.
+        is EtatBase.Verrouillee -> {
+            EcranOuverture()
+        }
+
         is EtatBase.Impossible -> {
             EcranBaseImpossible(actuel.probleme, onReessayer = {
                 etat = EtatBase.EnCours

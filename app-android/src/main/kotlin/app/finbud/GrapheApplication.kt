@@ -4,8 +4,13 @@ import android.content.Context
 import app.finbud.core.model.DepotReglages
 import app.finbud.core.model.ServiceBase
 import app.finbud.core.model.ServiceLangue
-import app.finbud.data.crypto.TrousseauKeystore
+import app.finbud.core.model.ServiceSecurite
+import app.finbud.data.crypto.FenetreEmpreinte
+import app.finbud.data.crypto.TextesEmpreinte
+import app.finbud.data.crypto.Trousseau
 import app.finbud.data.database.ServiceBaseAndroid
+import app.finbud.data.database.ServiceSecuriteAndroid
+import app.finbud.data.database.SessionBase
 import app.finbud.data.settings.FICHIER_REGLAGES
 import app.finbud.data.settings.creerDepotReglages
 import dev.zacsweers.metro.AppScope
@@ -35,6 +40,7 @@ interface GrapheApplication {
     val reglages: DepotReglages
     val langue: ServiceLangue
     val base: ServiceBase
+    val securite: ServiceSecurite
 
     @Provides
     fun fournirInfos(): InfosApplication = InfosApplication(version = BuildConfig.VERSION_NAME)
@@ -49,13 +55,47 @@ interface GrapheApplication {
     fun fournirLangue(): ServiceLangue = ServiceLangueAndroid()
 
     /**
-     * Une seule base pour tout FinBud, ouverte au lancement (étape 3, lot 4). La clé de la base est rangée dans
-     * le dossier privé « sans sauvegarde » d'Android, emballée par une clé du Keystore (niveau Appareil).
+     * Le trousseau des clés (lots 4 et 5) : rangé dans le dossier privé « sans sauvegarde » d'Android, chaque
+     * enveloppe emballée par une clé du Keystore.
      */
     @SingleIn(AppScope::class)
     @Provides
-    fun fournirBase(contexte: Context): ServiceBase =
-        ServiceBaseAndroid(contexte, TrousseauKeystore(File(contexte.noBackupFilesDir, "cles")))
+    fun fournirTrousseau(contexte: Context): Trousseau = Trousseau(File(contexte.noBackupFilesDir, "cles"))
+
+    /** Une seule session : la base ouverte et sa clé, partagées par l'ouverture et les réglages de sécurité. */
+    @SingleIn(AppScope::class)
+    @Provides
+    fun fournirSession(): SessionBase = SessionBase()
+
+    /** Fenêtre d'empreinte d'Android (DA-001), textes pris dans les ressources traduites. */
+    @SingleIn(AppScope::class)
+    @Provides
+    fun fournirEmpreinte(contexte: Context): FenetreEmpreinte =
+        FenetreEmpreinte(contexte) {
+            TextesEmpreinte(
+                titre = contexte.getString(R.string.empreinte_titre),
+                sousTitre = contexte.getString(R.string.empreinte_sous_titre),
+                annuler = contexte.getString(R.string.empreinte_annuler),
+            )
+        }
+
+    /** Une seule base pour tout FinBud, ouverte au lancement (lot 4), verrouillée si le code est activé (lot 5). */
+    @SingleIn(AppScope::class)
+    @Provides
+    fun fournirBase(
+        contexte: Context,
+        trousseau: Trousseau,
+        empreinte: FenetreEmpreinte,
+        session: SessionBase,
+    ): ServiceBase = ServiceBaseAndroid(contexte, trousseau, empreinte, session)
+
+    @SingleIn(AppScope::class)
+    @Provides
+    fun fournirSecurite(
+        trousseau: Trousseau,
+        empreinte: FenetreEmpreinte,
+        session: SessionBase,
+    ): ServiceSecurite = ServiceSecuriteAndroid(trousseau, empreinte, session)
 
     @DependencyGraph.Factory
     fun interface Fabrique {

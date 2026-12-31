@@ -5,4 +5,9 @@
 -->
 <resources>
     <string name="nom_app" translatable="false">FinBud</string>
+
+    <!-- Fenêtre d'empreinte d'Android (étape 3, lot 5, DA-001). -->
+    <string name="empreinte_titre">Déverrouiller FinBud</string>
+    <string name="empreinte_sous_titre">Posez votre doigt sur le capteur</string>
+    <string name="empreinte_annuler">Utiliser mon code</string>
 </resources>

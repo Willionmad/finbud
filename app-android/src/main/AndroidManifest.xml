@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Manifeste de FinBud.
-  - Permissions : aucune au lot 1 ; chacune sera ajoutée et justifiée dans permissions-autorisees.txt (DA-003).
+  - Permissions : chacune ajoutée et justifiée dans permissions-autorisees.txt (DA-003).
   - Sauvegarde automatique d'Android désactivée, vers le nuage comme d'un téléphone à l'autre (V2_24 B.5).
   - Contrôlé à chaque construction par la tâche verifierManifeste.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Empreinte FinBud, en plus du code (étape 3, lot 5, DA-001) : permission « normale », sans fenêtre. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <application
         android:name=".FinBudApplication"
