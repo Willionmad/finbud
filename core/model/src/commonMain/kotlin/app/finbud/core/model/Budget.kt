@@ -55,6 +55,29 @@ data class PaiementDiffere(
 )
 
 /**
+ * Le partage d'une dépense dans un foyer (A4 : 50/50, prorata, 60/40, 100 % proche ; DA-040).
+ *
+ * Exemples de poids : 50/50 → `[1, 1]` ; 60/40 → `[60, 40]` ; prorata des revenus → les revenus ; 100 % pour le proche
+ * → `[0, 1]`. Les parts se calculent avec `repartir` (centime restant au payeur, DA-017).
+ */
+data class Partage(
+    val foyerId: String,
+    /** Identifiants des membres concernés, dans l'ordre des [poids]. */
+    val membres: List<String>,
+    val poids: List<Long>,
+    /** Le membre qui a payé. */
+    val payeur: String,
+) {
+    init {
+        require(foyerId.isNotBlank()) { "Foyer inconnu" }
+        require(membres.isNotEmpty() && membres.size == poids.size) { "Un poids par membre" }
+        require(membres.toSet().size == membres.size) { "Membre en double" }
+        require(payeur in membres) { "Le payeur fait partie du partage" }
+        require(poids.all { it >= 0 } && poids.any { it > 0 }) { "Poids positifs, au moins un non nul" }
+    }
+}
+
+/**
  * Une dépense (saisie express, scan, détail 2.3).
  *
  * [dateAchat] sert aux vues « journal » (dernières dépenses, 2.4, ligne « Aujourd'hui ») ; le mois où elle compte
@@ -66,6 +89,8 @@ data class Depense(
     val dateAchat: LocalDate,
     /** Vide pour un paiement immédiat. */
     val paiementDiffere: PaiementDiffere? = null,
+    /** Vide pour une dépense personnelle. */
+    val partage: Partage? = null,
 ) {
     init {
         require(montant > Montant.ZERO) { "Une dépense a un montant positif" }
@@ -76,8 +101,53 @@ data class Depense(
      * sinon date d'achat.
      */
     val dateDeRattachement: LocalDate
-        get() = paiementDiffere?.let { it.dateDebitReelle ?: it.dateDebitPrevue } ?: dateAchat
+        get() {
+            val paiement = paiementDiffere ?: return dateAchat
+            return paiement.dateDebitReelle ?: paiement.dateDebitPrevue
+        }
+
+    /** Vrai pour un chèque « non encaissé » : sorti de tous les totaux, gardé dans l'historique. */
+    val estAnnulee: Boolean get() = paiementDiffere?.statut == StatutDebit.ANNULE
 }
+
+/**
+ * Un remboursement entre deux membres d'un foyer (8.2, « Enregistrer un remboursement »). Il change les soldes du
+ * foyer, **jamais le reste à vivre** (question 8 du 31/12 : seule la part de chacun compte dans son budget).
+ */
+data class Remboursement(
+    val id: String,
+    val foyerId: String,
+    /** Le membre qui rembourse. */
+    val de: String,
+    /** Le membre remboursé. */
+    val a: String,
+    val montant: Montant,
+    val date: LocalDate,
+) {
+    init {
+        require(montant > Montant.ZERO) { "Un remboursement a un montant positif" }
+        require(de != a) { "On ne se rembourse pas soi-même" }
+    }
+}
+
+/** Rappel avant le débit d'un chèque (6.13 ; A23, Q2) : 1, 3, 7 ou 15 jours, **7 par défaut**. */
+enum class RappelCheques(
+    val jours: Int,
+) {
+    UN_JOUR(1),
+    TROIS_JOURS(TROIS),
+    SEPT_JOURS(SEPT),
+    QUINZE_JOURS(QUINZE),
+    ;
+
+    companion object {
+        val PAR_DEFAUT = SEPT_JOURS
+    }
+}
+
+private const val TROIS = 3
+private const val SEPT = 7
+private const val QUINZE = 15
 
 /** Fréquence d'une charge fixe (A4) ; le montant est lissé sur [moisParCycle] mois. */
 enum class FrequenceCharge(

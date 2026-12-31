@@ -47,6 +47,11 @@ class BudgetTest {
         val encaisse = cheque.copy(paiementDiffere = debite)
         assertEquals(LocalDate(2026, 11, 28), encaisse.dateDeRattachement)
         assertEquals(listOf("A_DEBITER", "DEBITE", "ANNULE"), StatutDebit.entries.map { it.name })
+
+        // « Chèque non encaissé » : annulé ; un paiement immédiat ne l'est jamais.
+        assertFalse(cheque.estAnnulee)
+        assertTrue(cheque.copy(paiementDiffere = prevu.copy(statut = StatutDebit.ANNULE)).estAnnulee)
+        assertFalse(Depense("d", euros(10), le23).estAnnulee)
     }
 
     @Test
@@ -109,6 +114,7 @@ class BudgetTest {
         assertFailsWith<IllegalArgumentException> { voiture.copy(partEpargne = 0) }
         assertFailsWith<IllegalArgumentException> { voiture.copy(partEpargne = 101) }
         assertFailsWith<IllegalArgumentException> { voiture.copy(cible = Montant.ZERO) }
+        assertEquals(null, voiture.copy(cible = null).cible, "projet sans cible : part de l'épargne globale")
         assertFailsWith<IllegalArgumentException> { voiture.copy(epargneDeDepart = Montant(-1)) }
 
         val versement = Versement("1", "v", euros(1_000), LocalDate(2026, 11, 18))
@@ -127,6 +133,34 @@ class BudgetTest {
         assertFailsWith<IllegalArgumentException> { premier.copy(joursDuProrata = 0) }
         assertFailsWith<IllegalArgumentException> { premier.copy(joursDuProrata = 31) }
         assertFailsWith<IllegalArgumentException> { premier.copy(epargnePrevue = Montant(-1)) }
+    }
+
+    @Test
+    fun partageValide() {
+        val partage = Partage("foyer", listOf("alex", "sam"), listOf(60, 40), payeur = "alex")
+        val depense = Depense("d", euros(90), le23, partage = partage)
+        assertEquals(partage, depense.partage)
+        assertFailsWith<IllegalArgumentException> { partage.copy(foyerId = " ") }
+        assertFailsWith<IllegalArgumentException> { partage.copy(membres = emptyList(), poids = emptyList()) }
+        assertFailsWith<IllegalArgumentException> { partage.copy(poids = listOf(1)) }
+        assertFailsWith<IllegalArgumentException> { partage.copy(membres = listOf("alex", "alex")) }
+        assertFailsWith<IllegalArgumentException> { partage.copy(payeur = "lou") }
+        assertFailsWith<IllegalArgumentException> { partage.copy(poids = listOf(-1, 2)) }
+        assertFailsWith<IllegalArgumentException> { partage.copy(poids = listOf(0, 0)) }
+    }
+
+    @Test
+    fun remboursementValide() {
+        val remboursement = Remboursement("r", "foyer", de = "sam", a = "alex", montant = euros(60), date = le23)
+        assertEquals("alex", remboursement.a)
+        assertFailsWith<IllegalArgumentException> { remboursement.copy(montant = Montant.ZERO) }
+        assertFailsWith<IllegalArgumentException> { remboursement.copy(a = "sam") }
+    }
+
+    @Test
+    fun rappelDesChequesSeptJoursParDefaut() {
+        assertEquals(RappelCheques.SEPT_JOURS, RappelCheques.PAR_DEFAUT)
+        assertEquals(listOf(1, 3, 7, 15), RappelCheques.entries.map { it.jours })
     }
 
     private fun LocalDate.plusJours(jours: Int) = plus(jours, DateTimeUnit.DAY)
