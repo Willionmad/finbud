@@ -24,6 +24,10 @@
     <string name="etiquette_perso">PERSO</string>
 
     <string name="pave_effacer">Effacer le dernier chiffre</string>
-    <string name="badge_non_lues">%1$s non lues</string>
+    <!-- Pluriel : « 1 non lue », « 3 non lues » (en français, 0 et 1 prennent le singulier). -->
+    <plurals name="badge_non_lues">
+        <item quantity="one">%1$d non lue</item>
+        <item quantity="other">%1$d non lues</item>
+    </plurals>
     <string name="etat_selectionne">Sélectionné</string>
 </resources>

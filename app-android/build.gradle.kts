@@ -35,8 +35,12 @@ android {
 }
 
 dependencies {
-    implementation(projects.core.money)
+    implementation(projects.core.model)
+    implementation(projects.data.settings)
     implementation(projects.designsystem)
+    implementation(projects.feature.navigation)
+    implementation(projects.feature.profil)
+    implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.runtime)
     implementation(libs.compose.foundation)

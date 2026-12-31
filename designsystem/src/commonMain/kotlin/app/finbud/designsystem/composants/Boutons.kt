@@ -32,6 +32,7 @@ import app.finbud.designsystem.jetons.TaillesFinBud
 import app.finbud.designsystem.ressources.Res
 import app.finbud.designsystem.ressources.badge_non_lues
 import app.finbud.designsystem.theme.FinBud
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Opacité d'un élément désactivé (V2_03 §4.4). */
@@ -131,7 +132,7 @@ fun BoutonRond(
     badge: Int = 0,
 ) {
     val c = FinBud.couleurs
-    val nonLues = if (badge > 0) stringResource(Res.string.badge_non_lues, badge.toString()) else null
+    val nonLues = if (badge > 0) pluralStringResource(Res.plurals.badge_non_lues, badge, badge) else null
     Box(modifier = modifier.size(TaillesFinBud.boutonRond)) {
         Box(
             modifier =

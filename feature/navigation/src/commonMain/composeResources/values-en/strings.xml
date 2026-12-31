@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Navigation texts in ENGLISH (A47). -->
+<resources>
+    <string name="onglet_accueil">Home</string>
+    <string name="onglet_projets">Projects</string>
+    <string name="onglet_scan">Scan</string>
+    <string name="onglet_stats">Stats</string>
+    <string name="onglet_profil">Profile</string>
+
+    <string name="ecran_accueil">Home</string>
+    <string name="ecran_projets">My projects</string>
+    <string name="ecran_statistiques">Statistics</string>
+    <string name="ecran_profil">Profile</string>
+    <string name="ecran_viseur">Scan a receipt</string>
+    <string name="ecran_notifications">Notifications</string>
+    <string name="ecran_coach">Coach and budget health</string>
+    <string name="ecran_charges">Manage bills</string>
+    <string name="ecran_revenus">My income</string>
+    <string name="ecran_foyers">Shared households</string>
+    <string name="ecran_bilan">Review</string>
+    <string name="ecran_portefeuilles">Wallets and categories</string>
+    <string name="ecran_sauvegarde">Backup and restore</string>
+    <string name="ecran_securite">Security</string>
+    <string name="ecran_abonnement">My subscription</string>
+    <string name="ecran_parametres">Settings</string>
+    <string name="ecran_parametres_avances">Advanced settings</string>
+    <string name="ecran_aide">Help</string>
+    <string name="ecran_calendrier">Calendar</string>
+    <string name="ecran_detail_depense">Expense details</string>
+    <string name="ecran_liste_depenses">Expenses</string>
+    <string name="ecran_saisie_express">Quick entry</string>
+    <string name="ecran_detail_charge">Bill details</string>
+    <string name="ecran_creer_foyer">Create a household</string>
+    <string name="ecran_rejoindre_foyer">Join a household</string>
+    <string name="ecran_depenses_communes">Shared expenses</string>
+    <string name="ecran_regler_solde">Settle up</string>
+    <string name="ecran_historique_communes">History</string>
+
+    <string name="bientot_titre">Coming soon</string>
+    <string name="bientot_explication">This screen is coming in a future version of FinBud.</string>
+
+    <string name="retour">Back</string>
+    <string name="ouvrir_menu">Open menu</string>
+    <string name="fermer_menu">Close menu</string>
+    <string name="ouvrir_notifications">Notifications</string>
+    <string name="menu_titre">Menu</string>
+    <string name="menu_section_coach">MY COACH</string>
+    <string name="menu_section_budget">MY BUDGET</string>
+    <string name="menu_section_projets">PROJECTS AND HOUSEHOLD</string>
+    <string name="menu_section_donnees">DATA</string>
+    <string name="menu_depenses_communes">Shared expenses</string>
+</resources>

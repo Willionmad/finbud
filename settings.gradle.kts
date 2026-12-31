@@ -47,6 +47,8 @@ include(":data:settings")
 
 // Composants visuels communs (jetons, police, boutons…).
 include(":designsystem")
+include(":feature:navigation")
+include(":feature:profil")
 
 // Coque Android : démarrage de l'application.
 include(":app-android")

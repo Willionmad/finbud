@@ -31,6 +31,9 @@
 | DA-021 | Jetons du design system : une seule source JSON, code généré, contrastes vérifiés à chaque construction | 30/12/2026 | Acceptée |
 | DA-022 | Police Inter 4.1 variable embarquée, chiffres tabulaires sur tous les styles | 30/12/2026 | Acceptée |
 | DA-023 | Captures de référence : Roborazzi sur Robolectric, images dans Git, seuil de 0,1 % | 30/12/2026 | Acceptée |
+| DA-024 | Navigation : modules `:feature:navigation` et `:feature:profil`, pile maison et règles du retour en fonction pure | 31/12/2026 | Acceptée |
+| DA-025 | Réglages d'affichage dans DataStore (non chiffré) en attendant la base chiffrée | 31/12/2026 | Acceptée |
+| DA-026 | Langue de l'application par AppCompat, synchronisée avec Android 13 et plus | 31/12/2026 | Acceptée |
 
 ---
 
@@ -462,3 +465,39 @@
 - **Alternatives écartées** : Paparazzi (moins à jour avec Compose Multiplatform) ; captures sur un émulateur dans la CI (lent, instable) ; images hors de Git (pas de trace de ce qui a changé) ; seuil zéro (faux échecs).
 - **Conséquences** : un changement voulu d'apparence = réenregistrer les captures, les relire, les committer avec le code. **Risque à surveiller** : les références sont enregistrées sous Windows ; si la CI Linux trouve des écarts de rendu, on les enregistrera depuis la CI (nouvelle fiche si besoin). Le test des cibles mesure la taille **dessinée** et non la zone de toucher : Compose agrandit d'office celle-ci à 48 dp, ce qui rendait la première version du test incapable d'échouer.
 - **Preuves** : 18 tests verts (3 typographie, 9 planches, 6 accessibilité) ; fautes volontaires : bouton rond à 47 dp → capture « boutons » rouge et test des cibles rouge (« Retour : 47 × 47 dp, Notifications : 47 × 47 dp ») ; mot « Santé : Sereine » retiré → 3 tests rouges.
+
+## DA-024 — Navigation : modules `:feature:navigation` et `:feature:profil`, pile maison et règles du retour en fonction pure
+
+- **Date** : 31/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 3, lot 3.
+- **Contexte** : `V2_24` impose Navigation 3. Le journal fixe des règles de retour précises (A7, A8, A9 ; US-NAV-06) : tout ce qui s'ouvre depuis l'accueil y revient ; ailleurs, écran précédent ; les onglets repartent de zéro ; quelques « fils d'Ariane » (calendrier → détail, foyers → dépenses communes → solde, tout ce qui s'ouvre depuis les notifications…). La règle des couches interdit à une rubrique de dépendre d'une autre.
+- **Décision** :
+  1. Deux rubriques : `:feature:navigation` (coque : onglets, Scan, menu ☰, écrans vides titrés) et `:feature:profil` (6.1 et 6.13). Nouvelle règle de construction `finbud.rubrique` (Compose, ressources fr/en, captures, contrôle « textes traduits »).
+  2. Les écrans connus sont une liste fermée (`Destination`, avec le numéro V2_02). La **pile** est une donnée immuable à nous (`PileNavigation`), gardée en texte lors d'une rotation ou d'un changement de langue (pas de kotlinx-serialization à ajouter).
+  3. Les **règles du retour** sont une **fonction pure** (`ReglesRetour.retour`) testée sans téléphone, scénario par scénario.
+  4. Navigation 3 (`NavDisplay`, version multiplateforme JetBrains 1.2.0) ne fait qu'**afficher** : on lui donne « l'écran où ramène le retour, puis l'écran courant ». Ainsi le **geste retour prédictif** d'Android montre le vrai écran d'arrivée.
+  5. `app-android` assemble : il dessine les écrans de `:feature:profil` dans la coque. Une rubrique ne connaît jamais l'autre.
+  6. Les outils de captures sont partagés par un dossier commun (`designsystem/src/outilsCaptures`) ajouté aux tests, sans dépendance entre modules.
+- **Raisons** : les règles A7–A9 ne sont pas une simple pile « dernier entré, premier sorti » ; une fonction pure les rend lisibles et vérifiables en 14 scénarios ; la pile reste petite et prévisible.
+- **Alternatives écartées** : la pile toute faite de Navigation 3 (`rememberNavBackStack`, sérialisation obligatoire, règles A7 à recoder autour) ; un module par écran dès maintenant (trop tôt) ; navigation dans `app-android` seulement (non testable sans téléphone).
+- **Conséquences** : chaque nouvel écran = une ligne dans `Destination` + son titre fr/en ; un nouveau fil d'Ariane = une ligne dans `ReglesRetour` + un test. La barre d'onglets reste visible sur les sous-écrans (maquette F12) sauf sur le viseur du Scan ; la flèche ← est présente partout sauf sur l'accueil (maquette F1).
+- **Preuves** : 14 tests des règles ; 2 tests au doigt simulé (menu, onglets, Scan, ←) ; 21 captures ; faute volontaire : règle « depuis l'accueil, retour à l'accueil » retirée → 2 tests rouges ; dépendance `:feature:profil` → `:data:settings` → construction refusée.
+
+## DA-025 — Réglages d'affichage dans DataStore (non chiffré) en attendant la base chiffrée
+
+- **Date** : 31/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 3, lot 3.
+- **Contexte** : 6.13 doit garder le **thème** (Clair · Sombre · Automatique, A39) et le **mode daltonien** (US-PAR-10). La base chiffrée n'arrive qu'au lot 4, et le thème doit être connu **avant** le déverrouillage (écran d'accueil, fenêtre de démarrage).
+- **Décision** : un petit fichier de réglages **DataStore Preferences 1.3.0** (`files/datastore/reglages-affichage.preferences_pb`), dans `:data:settings`, derrière l'interface `DepotReglages` de `:core:model`. Un seul dépôt pour l'application (Metro, `@SingleIn`). Valeur inconnue ou fichier abîmé → réglages par défaut. Lu une fois avant le premier affichage (quelques millisecondes) pour éviter un éclair dans le mauvais thème.
+- **Raisons** : thème et mode daltonien ne sont pas des données personnelles sensibles ; ils doivent être lisibles sans clé ; DataStore est la solution officielle d'Android, multiplateforme, sûre à l'écriture.
+- **Alternatives écartées** : `SharedPreferences` (ancienne API, écritures non sûres) ; attendre la base chiffrée (thème inconnu avant le déverrouillage).
+- **Conséquences** : la sauvegarde `.finbud` devra inclure ces réglages (US-PAR-10, plus tard). `allowBackup=false` reste en place : rien ne part vers le nuage d'Android. Aucune permission ajoutée.
+- **Preuves** : 4 tests (défauts, enregistrer puis relire, valeur inconnue, fichier abîmé) ; contrôle du manifeste vert.
+
+## DA-026 — Langue de l'application par AppCompat, synchronisée avec Android 13 et plus
+
+- **Date** : 31/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 3, lot 3.
+- **Contexte** : A47 : Français / English ; par défaut la langue du téléphone si elle est prise en charge, sinon le français ; en anglais toute l'application bascule. FinBud démarre à **Android 12** (API 31) ; le réglage « Langue de l'application » d'Android n'existe qu'à partir d'**Android 13**.
+- **Décision** : `AppCompatDelegate.setApplicationLocales` (AppCompat 1.8.0), derrière l'interface `ServiceLangue`. Sur Android 13 et plus, c'est le réglage du système (le même que dans Paramètres > Applis > FinBud > Langue, grâce à `locales_config.xml`) ; sur Android 12, AppCompat l'enregistre lui-même (`autoStoreLocales`). En conséquence, l'écran devient `AppCompatActivity` et le thème de la fenêtre passe sur une base AppCompat. Les textes par défaut (`values`) sont en français, donc une langue non prise en charge donne le français.
+- **Raisons** : un seul code pour Android 12 et 13+ ; aucun fichier de réglage maison pour la langue ; le choix fait dans Android et celui fait dans 6.13 sont toujours le même.
+- **Alternatives écartées** : `LocaleManager` seul (Android 13+, rien pour Android 12) ; langue gardée dans DataStore et appliquée à la main (désynchronisée du réglage d'Android, code fragile).
+- **Conséquences** : changer de langue recrée l'écran ; la page ouverte est gardée (pile sauvegardée, DA-024). AppCompat alourdit un peu l'APK (en partie retiré par R8 dans la version publiée). Aucune permission ajoutée.
+- **Preuves** : 4 tests (lecture et écriture des langues, thème) ; captures en anglais de la coque, du Profil et des Paramètres ; contrôle « textes traduits » : une traduction anglaise retirée → construction arrêtée avec le nom du texte.

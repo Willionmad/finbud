@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Thème Android de la fenêtre (le reste est dessiné par Compose avec FinBudTheme).
+  Base AppCompat : nécessaire au choix de la langue de l'application sur Android 12 (DA-026).
   Clair ici ; values-night/themes.xml prend le relais quand le téléphone est en mode sombre,
   pour qu'au démarrage le fond et les icônes de la barre d'état soient déjà dans les bonnes couleurs.
 -->
 <resources>
-    <style name="Theme.FinBud" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.FinBud" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="android:windowBackground">@color/fond</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>

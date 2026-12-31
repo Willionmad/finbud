@@ -108,9 +108,12 @@ system, 9 pour les jetons, 2 pour la couleur de la fenêtre).
 
 ## Vérifié sur le Pixel
 
-*À faire avec toi* : installation, puis tests au doigt : l'heure et la batterie dans les deux modes du téléphone,
-le passage clair ↔ sombre, et la taille de police maximale d'Android sur l'écran provisoire (qui montre maintenant
-le bandeau Reste à vivre).
+Le 31/12/2026, sur le Pixel 10 Pro (`app.finbud.dev`), tests au doigt validés par l'utilisateur :
+- heure et batterie **sombres** sur fond ivoire, téléphone en mode clair ;
+- passage en mode sombre : écran vert nuit, heure et batterie **claires** ;
+- taille de police maximale d'Android : rien de coupé ni de débordant sur l'écran provisoire (bandeau Reste à vivre).
+
+CI GitHub verte sur la branche (captures comparées sous Linux sans écart), puis fusion dans `main`, étiquette `e3-lot-2`.
 
 ## Ce qui n'est pas fait (et pourquoi)
 

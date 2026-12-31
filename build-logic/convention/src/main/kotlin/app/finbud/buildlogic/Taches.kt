@@ -131,3 +131,46 @@ abstract class TacheVerifierManifeste : DefaultTask() {
         logger.lifecycle("Manifeste conforme : permissions, sauvegarde coupée, aucun trafic en clair.")
     }
 }
+
+/**
+ * Tâche : aucun texte en dur dans les écrans, et chaque texte présent en français ET en anglais
+ * (voir [TextesTraduits]). Un manque arrête la construction.
+ */
+@CacheableTask
+abstract class TacheTextesTraduits : DefaultTask() {
+    /** Code Kotlin des écrans (hors tests). */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    /** Fichiers `strings.xml` des dossiers `values` (français) et `values-en` (anglais). */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val ressources: ConfigurableFileCollection
+
+    @get:OutputFile
+    abstract val rapport: RegularFileProperty
+
+    @TaskAction
+    fun verifier() {
+        val enDur =
+            sources.files.sortedBy { it.path }.flatMap { TextesTraduits.textesEnDur(it.path, it.readText()) }
+        val francais = ressources.files.filter { it.parentFile.name == "values" }.sortedBy { it.path }
+        val parite =
+            francais.flatMap { fr ->
+                val en = fr.parentFile.resolveSibling("values-en").resolve(fr.name)
+                if (!en.exists()) {
+                    listOf(TextesTraduits.Probleme(fr.path, 0, "aucune traduction anglaise (${en.path} manquant)"))
+                } else {
+                    TextesTraduits.comparer(fr.path, TextesTraduits.lire(fr.readText()), TextesTraduits.lire(en.readText()))
+                }
+            }
+        val problemes = (enDur + parite).map { if (it.ligne > 0) "${it.ou}:${it.ligne} ${it.explication}" else "${it.ou} : ${it.explication}" }
+        val fichierRapport = rapport.get().asFile
+        fichierRapport.parentFile.mkdirs()
+        fichierRapport.writeText(problemes.joinToString("\n", postfix = "\n"))
+        if (problemes.isNotEmpty()) {
+            throw GradleException("Textes non traduits (V2_24 C.7) :\n" + problemes.joinToString("\n"))
+        }
+    }
+}

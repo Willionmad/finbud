@@ -40,6 +40,10 @@ gradlePlugin {
             id = "finbud.designsystem"
             implementationClass = "app.finbud.buildlogic.DesignSystemPlugin"
         }
+        register("rubrique") {
+            id = "finbud.rubrique"
+            implementationClass = "app.finbud.buildlogic.RubriquePlugin"
+        }
         register("androidApplication") {
             id = "finbud.android.application"
             implementationClass = "app.finbud.buildlogic.AndroidApplicationPlugin"

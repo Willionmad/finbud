@@ -21,6 +21,12 @@ junit = "4.13.2"
 roborazzi = "1.85.0"
 robolectric = "4.18.1"
 androidx-compose-test = "1.13.0" # même version que l'androidx Compose tiré par Compose Multiplatform 1.13.0
+# Lot 3 de l'étape 3 (langues, navigation, réglages) : relevées le 31/12/2026 sur Maven Central et Google Maven.
+kotlinx-coroutines = "1.11.0"
+navigation3 = "1.2.0" # Navigation 3, version multiplateforme JetBrains (V2_24 C.5)
+navigationevent = "1.1.0" # bouton retour d'Android dans Compose (fermer le menu ☰)
+androidx-datastore = "1.3.0" # réglages d'affichage (DA-025)
+androidx-appcompat = "1.8.0" # langue de l'application sur Android 12 et 13+ (DA-026)
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
@@ -36,6 +42,12 @@ androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4
 androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest", version.ref = "androidx-compose-test" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 junit = { module = "junit:junit", version.ref = "junit" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
+navigation3-ui = { module = "org.jetbrains.androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
+navigationevent-compose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version.ref = "navigationevent" }
+androidx-datastore-preferences-core = { module = "androidx.datastore:datastore-preferences-core", version.ref = "androidx-datastore" }
+androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidx-appcompat" }
 
 # Outils utilisés par les « règles de construction » (build-logic).
 gradle-android = { module = "com.android.tools.build:gradle", version.ref = "agp" }
@@ -63,4 +75,5 @@ detekt = { id = "dev.detekt", version.ref = "detekt" }
 finbud-kmp-bibliotheque = { id = "finbud.kmp.bibliotheque" }
 finbud-noyau = { id = "finbud.noyau" }
 finbud-designsystem = { id = "finbud.designsystem" }
+finbud-rubrique = { id = "finbud.rubrique" }
 finbud-android-application = { id = "finbud.android.application" }

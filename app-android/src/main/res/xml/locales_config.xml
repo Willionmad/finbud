@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Langues proposées par FinBud (A47) : Android 13 et plus les affiche dans
+  Paramètres > Applis > FinBud > Langue, synchronisées avec 6.13 (DA-026).
+-->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="fr" />
+    <locale android:name="en" />
+</locale-config>
