@@ -42,7 +42,7 @@ Les documents de conception sont **hors du dépôt**, dans `C:\Users\Willion\fin
 4. Note de lot en français simple + entrées de glossaire (`docs/lots/`).
 5. Toute décision d'architecture = une fiche DA « Proposée » dans `docs/decisions/registre.md`, validée une par une.
 6. Présentation à l'utilisateur ; **après sa validation seulement** : commit sur la branche du lot, envoi sur
-   GitHub (branche `travail/e3-lot-N`), CI verte, fusion dans `main`, étiquette `e3-lot-N`.
+   GitHub (branche `travail/eE-lot-N`, E = numéro de l'étape), CI verte, fusion dans `main`, étiquette `eE-lot-N`.
 
 ## Commandes utiles
 
@@ -52,15 +52,18 @@ Java : celui d'Android Studio (`JAVA_HOME="C:\Program Files\Android\Android Stud
 |---|---|
 | Tout vérifier | `./gradlew check assembleDebug` |
 | Remettre en forme le code | `./gradlew ktlintFormat` |
-| Couverture du noyau | `./gradlew :core:money:koverLog` |
+| Couverture du noyau | `./gradlew :core:money:koverLog :core:time:koverLog :core:model:koverLog :core:domain:koverLog` |
 | Installer sur le Pixel (après les tests) | `./gradlew :app-android:installDebug` |
 
 ## Méthode
 
 - Reformuler la demande avant d'agir ; questions numérotées avec une recommandation si ambiguïté.
-- Un lot = une branche `travail/e3-lot-N` (à partir du lot 2 ; le lot 1 a utilisé `e3-lot-1`) et, une fois fusionné,
-  une étiquette `e3-lot-N` (une branche et une étiquette du même nom entrent en conflit) ; jamais de travail
-  direct sur `main`.
+- Un lot = une branche `travail/eE-lot-N` (E = numéro de l'étape du plan de `V2_24` : `travail/e4-lot-1`… ; à
+  l'étape 3, le lot 1 a utilisé `e3-lot-1`) et, une fois fusionné, une étiquette `eE-lot-N` (une branche et une
+  étiquette du même nom entrent en conflit) ; fin d'étape : `travail/eE-cloture`, étiquette `eE-cloture` ; jamais
+  de travail direct sur `main`.
+- Messages de commit et de fusion : toujours par un fichier (`git commit -F`, `git merge -F`) ; ne jamais enchaîner
+  la pose d'une étiquette derrière une fusion qui peut échouer (incident du journal A59).
 - Renovate propose les mises à jour (`renovate.json`) : jamais de fusion automatique ; chaque proposition passe par
   une CI verte et l'accord de l'utilisateur.
 - Ne jamais mettre de secret dans Git (gitleaks le vérifie dans la CI).

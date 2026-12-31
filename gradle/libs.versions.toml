@@ -37,6 +37,8 @@ androidx-test-junit = "1.3.0"
 # Lot 5 de l'étape 3 (niveau Coffre et empreinte) : versions imposées (CLAUDE.md, DA-007).
 bouncycastle = "1.87" # Argon2id seulement (absent de cryptography-kotlin)
 cryptography = "0.6.0" # cryptography-kotlin : AES-GCM commun (JCA sur Android, CryptoKit plus tard sur iOS)
+# Étape 4 (noyau métier A23) : version imposée par V2_24 C.3 (0.9.1 sortie le 22/12/2026, à proposer par Renovate).
+kotlinx-datetime = "0.8.0" # dates du mois budgétaire (DA-037)
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
@@ -67,6 +69,7 @@ androidx-test-junit = { module = "androidx.test.ext:junit", version.ref = "andro
 bouncycastle-bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 cryptography-core = { module = "dev.whyoleg.cryptography:cryptography-core", version.ref = "cryptography" }
 cryptography-provider-jdk = { module = "dev.whyoleg.cryptography:cryptography-provider-jdk", version.ref = "cryptography" }
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
 
 # Outils utilisés par les « règles de construction » (build-logic).
 gradle-android = { module = "com.android.tools.build:gradle", version.ref = "agp" }

@@ -34,6 +34,8 @@
 | DA-024 | Navigation : modules `:feature:navigation` et `:feature:profil`, pile maison et règles du retour en fonction pure | 31/12/2026 | Acceptée |
 | DA-025 | Réglages d'affichage dans DataStore (non chiffré) en attendant la base chiffrée | 31/12/2026 | Acceptée |
 | DA-026 | Langue de l'application par AppCompat, synchronisée avec Android 13 et plus | 31/12/2026 | Acceptée |
+| DA-037 | Noyau du budget : rôles de `core:time`, `core:model`, `core:domain` ; kotlinx-datetime 0.8.0 ; horloge injectée | 31/12/2026 | Acceptée |
+| DA-038 | Types métier du budget : valeurs immuables qui refusent l'impossible ; mois figé sans B0 figé | 31/12/2026 | Acceptée |
 
 ---
 
@@ -658,3 +660,37 @@
 - **Alternatives écartées** : ne rien corriger avant l'étape 4 ; vérifier S2 en modifiant le numéro d'allumage du Pixel de l'utilisateur (c'est le téléphone de ses données ; la correction est prudente dans tous les cas).
 - **Conséquences** : laissés pour plus tard, notés dans la note de clôture : blocage des captures et de l'instantané des applications récentes, masquage des fenêtres superposées (S14, S15, avec l'écran 6.14) ; contrôle automatique de `exported` et `debuggable` dans le manifeste (S18) ; la version `.dev`, débogable, ne doit jamais contenir de vraies données (S17).
 - **Preuves** : 11 nouveaux tests (S1, S4, S5 deux fois, S6, S8, S9, S10, S2, S3, S11) ; `./gradlew check assembleDebug assembleRelease` vert ; **44 tests sur le Pixel, tous verts**. **Fautes volontaires** : avec l'ancien code, le test S1 gèle sur le Pixel (10 s puis échec), le test S4 plante (`CleIllisible`), le test S2 échoue ; défauts remis exprès → tests S5, S8, S3 et S11 rouges.
+
+## DA-037 — Noyau du budget : rôles de `core:time`, `core:model`, `core:domain` ; kotlinx-datetime 0.8.0 ; horloge injectée
+
+- **Date** : 31/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 4, lot 1 (noyau métier A23, `V2_13`).
+- **Contexte** : `V2_24` C.2 et C.3 prévoient quatre modules du noyau (`money`, `time`, `model`, `domain`), des règles « en jours », une **horloge injectée** et kotlinx-datetime 0.8.0, sans dire ce qui va où. `core:time` et `core:domain` étaient vides.
+- **Décision** :
+  1. **`core:time`** : les dates seulement. `MoisBudgetaire` (début, fin, nombre de jours, jours restants jour courant inclus, jours du prorata, mois suivant et précédent, nombre de mois jusqu'à une date) et `Horloge` (date du jour). Aucun montant.
+  2. **`core:model`** : les types métier, sans calcul (DA-038).
+  3. **`core:domain`** : toutes les règles de calcul A23, en **fonctions pures** qui reçoivent la date du jour en paramètre ; elles ne lisent jamais l'heure elles-mêmes (lots 2 à 4).
+  4. **Horloge** : `Horloge` est une interface d'une seule fonction ; `HorlogeDuTelephone` relit le **fuseau actuel du téléphone à chaque appel** (un voyage change « aujourd'hui » tout de suite). Elle servira aux écrans et aux rappels ; les tests en donnent une fixe.
+  5. **Mois budgétaire** : il commence chaque mois civil au même jour (1 à 31) ; si ce jour n'existe pas, **le dernier jour du mois** (A23) ; il finit la veille du suivant. Le salaire, la quinzaine (1 ou 16) et le mois calendaire (1) se ramènent tous à ce seul « jour de début » (A4).
+  6. **kotlinx-datetime 0.8.0**, comme le veut `V2_24` C.3, en dépendance `api` de `core:time` ; l'instant et l'horloge viennent de la bibliothèque standard de Kotlin (`kotlin.time`).
+- **Raisons** : des règles qui reçoivent la date sont testables au jour près, et deux calculs avec la même date donnent toujours le même résultat (famille 8 de `V2_13`) ; un seul « jour de début » évite trois cas à part ; un mois qui ne peut être construit que par `contenant` est toujours valide.
+- **Alternatives écartées** : passer une horloge aux règles (moins pur, plus de faux objets dans les tests) ; kotlinx-datetime **0.9.1** (sortie le 22/12/2026, après la décision de `V2_24` : Renovate la proposera, avec l'accord exigé dans son tableau de bord) ; des dates « maison » sans bibliothèque (années bissextiles et fins de mois à réécrire).
+- **Conséquences** : kotlinx-datetime demande **kotlinx-serialization-core 1.6.2** (JetBrains, Maven Central), qui ne sert qu'à compiler le code commun : dans l'APK, c'est la 1.10.0 déjà amenée par cryptography-kotlin qui est utilisée (vérifié sur `releaseRuntimeClasspath`) ; empreintes ajoutées selon DA-035 (16 lignes, aucune pièce propre à Linux). Le nom d'un mois qui chevauche deux mois civils (salaire le 28 : « novembre » ou « décembre » ?) reste à choisir avec les écrans (étape 6).
+- **Preuves** : 19 tests (`core:time`) : exemple d'Alex (novembre du 01 au 30, N = 30, 8 jours restants le 23), décembre à 31 jours, dernier jour = 1, février 28 et 29, salaire le 31 (novembre → mois du 30/11), quinzaine du 16 à cheval sur l'année, salaire le 28, prorata 8 sur 30, 12 mois de novembre 2026 à octobre 2027, 5 et 3 mois mis de côté pour les deux assurances de `V2_13` ; **propriété** : pour chacun des 31 jours de début, sur cinq ans, les mois se suivent sans trou ni chevauchement et durent 28 à 31 jours ; changement de fuseau (Paris → Tokyo). Couverture 100 % des lignes.
+
+## DA-038 — Types métier du budget : valeurs immuables qui refusent l'impossible ; mois figé sans B0 figé
+
+- **Date** : 31/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 4, lot 1 (`V2_13` §8 ; réponses de l'utilisateur du 31/12 aux questions 1, 2, 4 et 8).
+- **Contexte** : `V2_13` §8 donne le modèle de données (dépense et paiement différé, charge avec sa date d'ajout, revenu, projet, mois budgétaire figé, réglage des chèques). Les règles de calcul ont besoin de types sûrs, que la base (étape 6) remplira.
+- **Décision** (`core:model`, fichier `Budget.kt`) :
+  1. **Valeurs immuables** (`data class`), qui **refusent dès leur création** une valeur impossible : montant nul ou négatif, jour 0 ou 32, part d'épargne hors de 1 à 100 %, priorité hors de 1 à 6, suppression avant l'ajout. Aucune règle n'a ainsi à s'en méfier.
+  2. **Dépense** : date d'achat et paiement différé facultatif (date de débit prévue, date réelle, statut, type « chèque » seul en V1) ; le mois où elle compte se lit sur **`dateDeRattachement`** = date réelle, sinon prévue, sinon date d'achat (`V2_13` §8). Le statut **enregistré** peut rester « À débiter » ; le passage automatique à « Débité » se calcule avec la date du jour (lot 3).
+  3. **Charge** : mensuelle (jour du mois) ou trimestrielle et annuelle (une date de prélèvement connue, les suivantes tous les 3 ou 12 mois) ; « à préciser » = ni jour ni date ; `dateAjout` pour le rattrapage, `dateSuppression` pour la règle « reste comptée si son prélèvement du mois est passé » (question 8).
+  4. **Revenu** : fixe ou variable, fréquence de A13 (une fois, mensuelle, trimestrielle, annuelle), **une seule date** : il passe automatiquement à « Reçu » à sa date (A13), il n'y a donc pas de date de réception à part ; sans date = « Ajouter sans date ».
+  5. **Projet** : priorité, part de l'épargne globale, cible et date cible facultatives, épargne de départ, date de création ; **versement** à part (jamais différé).
+  6. **Profil du budget** : jour de début du mois, date d'installation, épargne globale.
+  7. **Mois figé** (`MoisBudgetaireFige`) : dates, épargne prévue E, jours du prorata, et **B0 du premier jour gardé pour 1.6 et le bilan seulement** ; B0 lui-même est recalculé à chaque fois (question 1).
+  8. Le **partage** d'une dépense et le **rappel des chèques** arriveront au lot 3 ; les champs des écrans (catégorie, pilier, photo…) aux étapes 5 et 6.
+- **Raisons** : `V2_13` §8 ; une valeur impossible détectée à l'entrée plutôt qu'au milieu d'un calcul ; « Reçu » automatique (A13) rend une seconde date inutile ; B0 recalculé donne l'effet immédiat d'une charge ajoutée (`V2_13` §4).
+- **Alternatives écartées** : une date de réception pour chaque revenu (`V2_13` §8 ; inutile tant que « Reçu » est automatique, à ajouter si un écran permet un jour de marquer « reçu plus tôt ») ; garder B0 figé (une charge ajoutée en cours de mois n'aurait eu d'effet que le mois suivant, contraire à `V2_13` §4) ; des identifiants typés (`IdDepense`…) dès maintenant (à voir avec la base).
+- **Conséquences** : la base (étape 6) devra rejeter ou corriger une donnée impossible avant de créer ces types ; une charge supprimée reste en base avec sa date de suppression au moins jusqu'à la fin du mois.
+- **Preuves** : 7 tests (`core:model`, `BudgetTest`), dont le chèque de 300 € rangé en décembre, puis en novembre s'il est encaissé plus tôt ; couverture 100 % des lignes.
