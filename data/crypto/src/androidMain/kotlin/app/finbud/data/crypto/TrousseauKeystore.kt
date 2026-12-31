@@ -50,7 +50,7 @@ class TrousseauKeystore(
 
     override fun effacer() {
         CleKeystore.detruire(alias)
-        fichier.delete()
+        supprimerSurDisque(fichier)
     }
 
     /** Fiche de la clé du Keystore (où elle est rangée, règles imposées), pour les tests sur le téléphone. */

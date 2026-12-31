@@ -25,9 +25,12 @@ class CoffreCode(
 
     /**
      * Scelle [cleBase] avec [code] (forme vérifiée) ; clé du Keystore et sel neufs ; compteur remis à zéro.
+     * Les opérations marquées « Synchronized » passent l'une après l'autre (revue de sécurité S10) : deux essais
+     * en même temps ne peuvent pas perdre un échec du compteur.
      * Ordre sûr (DA-033) : nouvelle clé dans l'AUTRE génération, nouveau fichier écrit d'un coup, PUIS seulement
      * l'ancienne clé détruite. Coupé à n'importe quel moment, le fichier désigne toujours une clé présente.
      */
+    @Synchronized
     fun sceller(
         code: ByteArray,
         cleBase: ByteArray,
@@ -51,14 +54,19 @@ class CoffreCode(
      *    pas d'essayer gratuitement ;
      * 3. enveloppe du Keystore ouverte, puis Argon2id (≈ 1 s) ; code juste → compteur remis à zéro.
      */
-    fun essayer(code: ByteArray): EssaiCode {
-        val refus = refusAvantEssai()
-        if (refus != null) return refus
-        val tentative = EtatEssais(lireEssais().echecs + 1, horloge.maintenant())
+    @Synchronized
+    fun essayer(code: ByteArray): EssaiCode = refusAvantEssai() ?: compterPuisVerifier(code)
+
+    private fun compterPuisVerifier(code: ByteArray): EssaiCode {
+        val avant = lireEssais()
+        val tentative = EtatEssais(avant.echecs + 1, horloge.maintenant())
         fichierEssais.ecrireEssais(tentative) // AVANT le calcul
         val faux = EssaiCode.MauvaisCode(tentative.echecs, LimiteEssais.attenteApres(tentative.echecs))
         // Code de forme impossible (5 chiffres…) : un code faux, compté comme les autres.
-        return if (CodeFinBud.refus(code) != null) faux else verifier(code, faux)
+        if (CodeFinBud.refus(code) != null) return faux
+        // Panne technique (enveloppe abîmée, chiffrement en panne) : le code n'a pas été jugé, rien n'a été appris
+        // sur lui ; l'essai n'est donc pas compté (revue de sécurité S5).
+        return verifier(code, faux).also { if (it is EssaiCode.Illisible) fichierEssais.ecrireEssais(avant) }
     }
 
     /** Code non activé, clé du Keystore détruite, ou attente en cours : refus sans vérifier le code. */
@@ -97,18 +105,25 @@ class CoffreCode(
     }
 
     /** Nombre de codes faux d'affilée et attente restante (écran 6.3b). */
+    @Synchronized
     fun etatDesEssais(): Pair<Int, Duration> {
         val etat = lireEssais()
         return etat.echecs to LimiteEssais.attenteRestante(etat, horloge.maintenant())
     }
 
     /** Longueur du code activé (4 ou 6), `null` si aucun code ou si elle n'est pas connue (fichier du lot 5). */
+    @Synchronized
     fun longueur(): Int? = if (actif()) rangement.lireOuNull()?.longueur else null
 
-    /** Supprime l'enveloppe, le compteur et toutes les clés du Keystore du code. */
+    /**
+     * Supprime l'enveloppe et toutes les clés du Keystore du code, PUIS le compteur (revue de sécurité S12) : coupé
+     * entre les deux, le code n'est plus activé et le compteur restant ne sert plus. Dans l'autre ordre, le code
+     * serait resté actif sans compteur, donc avec l'attente maximale.
+     */
+    @Synchronized
     fun supprimer() {
-        fichierEssais.delete()
         rangement.supprimer()
+        supprimerSurDisque(fichierEssais)
     }
 
     private fun ouvrirExterieure(): ByteArray {

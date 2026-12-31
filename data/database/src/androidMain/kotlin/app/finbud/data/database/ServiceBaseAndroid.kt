@@ -12,11 +12,11 @@ import app.finbud.data.crypto.DemandeEmpreinte
 import app.finbud.data.crypto.Empreinte
 import app.finbud.data.crypto.EssaiCode
 import app.finbud.data.crypto.Trousseau
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.crypto.Cipher
@@ -43,11 +43,12 @@ class ServiceBaseAndroid(
     override val etat: StateFlow<EtatBase> = etatInterne.asStateFlow()
 
     // Toute erreur devient un écran d'explication : l'application ne plante jamais au lancement à cause de la base.
+    // Le verrou est toujours pris hors du fil de l'écran (SessionBase.sousVerrou, revue de sécurité S1).
     @Suppress("TooGenericExceptionCaught")
     override suspend fun ouvrir(): EtatBase =
-        session.verrou
-            .withLock {
-                if (session.base != null) return@withLock EtatBase.Prete
+        session
+            .sousVerrou {
+                if (session.base != null) return@sousVerrou EtatBase.Prete
                 withContext(Dispatchers.IO) {
                     try {
                         when {
@@ -56,6 +57,8 @@ class ServiceBaseAndroid(
                             fichier.exists() -> throw CleIllisible("Base présente sans clé : rien n'est remplacé.")
                             else -> ouvrirAvec(trousseau.creerCleDeBase())
                         }
+                    } catch (e: CancellationException) {
+                        throw e // écran fermé pendant l'ouverture : ce n'est pas une panne (revue S13)
                     } catch (e: Exception) {
                         EtatBase.Impossible(probleme(e))
                     }
@@ -64,9 +67,10 @@ class ServiceBaseAndroid(
 
     override suspend fun deverrouillerAvecCode(chiffres: CharArray): ResultatCode =
         avecCode(chiffres) { code ->
-            session.verrou.withLock {
-                if (session.base != null) return@withLock ResultatCode.Juste
-                withContext(Dispatchers.Default) {
+            session.sousVerrou {
+                if (session.base != null) return@sousVerrou ResultatCode.Juste
+                // Disque plein, Keystore en panne : un message plutôt qu'un plantage (revue S9).
+                sansPlantage(ResultatCode.Impossible) {
                     val essai = trousseau.ouvrirAvecCode(code) // ≈ 1 s d'Argon2id, hors du fil de l'écran
                     if (essai is EssaiCode.Ouvert) ouvrirOuImpossible(essai.cleBase) else essai.versEcran()
                 }
@@ -75,7 +79,7 @@ class ServiceBaseAndroid(
 
     override suspend fun deverrouillerAvecEmpreinte(): ResultatEmpreinte {
         val resultat =
-            when (val preparation = trousseau.empreinte.preparerOuverture()) {
+            when (val preparation = withContext(Dispatchers.IO) { trousseau.empreinte.preparerOuverture() }) {
                 Empreinte.Preparation.Invalidee -> {
                     ResultatEmpreinte.INVALIDEE
                 }
@@ -106,8 +110,8 @@ class ServiceBaseAndroid(
     }
 
     override suspend fun verrouiller() {
-        session.verrou.withLock {
-            if (session.base == null || !trousseau.codeActive()) return@withLock
+        session.sousVerrou {
+            if (session.base == null || !trousseau.codeActive()) return@sousVerrou
             withContext(Dispatchers.IO) { session.fermer() }
             etatInterne.value = verrouillee()
         }
@@ -119,13 +123,16 @@ class ServiceBaseAndroid(
 
     private fun verrouillee() = EtatBase.Verrouillee(trousseau.empreinte.activee() && empreinte.disponible())
 
-    /** Fenêtre d'empreinte ; l'outil autorisé par la puce sort la clé de son enveloppe. */
+    /**
+     * Fenêtre d'empreinte ; l'outil autorisé par la puce sort la clé de son enveloppe. Enveloppe abîmée ou panne :
+     * l'empreinte est mise de côté, le code reste possible (revue de sécurité S4).
+     */
     private suspend fun ouvrirParEmpreinte(outil: Cipher): ResultatEmpreinte {
         val autorise = empreinte.demander(outil) ?: return ResultatEmpreinte.ANNULEE
-        return session.verrou.withLock {
-            val ouverte =
-                session.base != null ||
-                    ouvrirOuImpossible(trousseau.empreinte.terminerOuverture(autorise)) == ResultatCode.Juste
+        return session.sousVerrou {
+            if (session.base != null) return@sousVerrou ResultatEmpreinte.ACCEPTEE
+            val cle = trousseau.empreinte.terminerOuverture(autorise)
+            val ouverte = cle != null && ouvrirOuImpossible(cle) == ResultatCode.Juste
             if (ouverte) ResultatEmpreinte.ACCEPTEE else ResultatEmpreinte.INDISPONIBLE
         }
     }
@@ -134,16 +141,30 @@ class ServiceBaseAndroid(
     private suspend fun ouvrirOuImpossible(cle: ByteArray): ResultatCode =
         try {
             if (ouvrirAvec(cle) == EtatBase.Prete) ResultatCode.Juste else ResultatCode.Impossible
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
-            cle.fill(0)
-            ResultatCode.Impossible
+            ResultatCode.Impossible // la clé et sa forme pour SQLCipher sont déjà effacées par ouvrirAvec
         }
 
-    /** Ouvre la base avec [cle] ; la session garde la clé et sa forme donnée à SQLCipher (effacées au verrouillage). */
+    /**
+     * Ouvre la base avec [cle] ; la session garde la clé et sa forme donnée à SQLCipher (effacées au verrouillage).
+     * Échec : les deux sont **effacées** avant de laisser passer l'erreur (revue de sécurité S6).
+     */
     private suspend fun ouvrirAvec(cle: ByteArray): EtatBase =
         withContext(Dispatchers.IO) {
             var brute: ByteArray? = null
-            session.base = BaseChiffree.ouvrir(context, fichier, cle, horloge(), garderCleBrute = { brute = it }).first
+            var ouverte = false
+            try {
+                val (base, _) = BaseChiffree.ouvrir(context, fichier, cle, horloge(), garderCleBrute = { brute = it })
+                session.base = base
+                ouverte = true
+            } finally {
+                if (!ouverte) {
+                    cle.fill(0)
+                    brute?.fill(0)
+                }
+            }
             session.cle = cle
             session.cleBrute = brute
             EtatBase.Prete

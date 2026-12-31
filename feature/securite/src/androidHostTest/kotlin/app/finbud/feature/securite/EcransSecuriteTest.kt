@@ -1,8 +1,11 @@
 package app.finbud.feature.securite
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -25,6 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 
 /** Un code avec 5 essais faux et 27 s d'attente restantes. */
@@ -110,6 +114,34 @@ class EcransSecuriteTest {
         assertEquals("135791", service.faux.code)
         compose.onNodeWithText("Activé · 6 chiffres").assertExists()
         compose.onNodeWithText("Verrouiller après").assertExists()
+    }
+
+    @Test
+    fun ecranQuitteFeuilleOuverteLesCodesSontEffaces() {
+        // Revue de sécurité S8 : « Modifier mon code », code actuel déjà vérifié, puis l'écran disparaît
+        // (verrouillage).
+        val service = FauxServiceSecurite(FauxCode("123456"))
+        var modele: ModeleSecurite? = null
+        var affiche by mutableStateOf(true)
+        compose.setContent {
+            FinBudTheme {
+                if (affiche) {
+                    val portee = rememberCoroutineScope()
+                    val m = remember { ModeleSecurite(service, portee).also { modele = it } }
+                    EcranSecurite(m, ReglagesSecurite(), {}, {}, {}, {})
+                }
+            }
+        }
+        compose.onNodeWithText("Modifier mon code").performClick()
+        "123456".forEach { compose.onNodeWithText(it.toString()).performClick() }
+        compose.onNodeWithText("2").performClick()
+        compose.waitForIdle()
+        val m = checkNotNull(modele)
+        assertEquals(1, m.saisie.nombre, "nouveau code en cours de saisie")
+        affiche = false
+        compose.waitForIdle()
+        assertNull(m.feuille)
+        assertEquals(0, m.saisie.nombre)
     }
 
     @Test

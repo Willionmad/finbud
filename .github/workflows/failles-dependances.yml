@@ -1,0 +1,36 @@
+# Failles connues des dépendances (V2_06 §9, DA-035) : OSV-Scanner lit gradle/verification-metadata.xml
+# (toutes les bibliothèques et outils que Gradle télécharge) et interroge la base publique osv.dev.
+# Lancé à chaque envoi, et chaque lundi matin : une faille peut être publiée sans que le code ait changé.
+# Les failles mises de côté, avec leur raison et leur date d'expiration, sont dans osv-scanner.toml.
+name: Failles des dépendances
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  schedule:
+    - cron: '17 6 * * 1' # chaque lundi, 6 h 17 (heure universelle)
+  workflow_dispatch:
+
+# Droits minimum : lire le code, rien d'autre.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  osv:
+    name: Failles connues (OSV-Scanner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Image figée par son empreinte (comme les actions) : une image modifiée en douce ne peut pas s'exécuter.
+      - name: Chercher les failles connues
+        uses: docker://ghcr.io/google/osv-scanner:v2.8.1@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612
+        with:
+          args: scan source --config=osv-scanner.toml --lockfile=gradle/verification-metadata.xml

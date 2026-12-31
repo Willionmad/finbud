@@ -8,10 +8,17 @@ import app.finbud.core.model.EtatEssaisCode
 import app.finbud.core.model.ResultatCode
 import app.finbud.core.model.ResultatEmpreinte
 import app.finbud.data.crypto.DemandeEmpreinte
+import app.finbud.data.crypto.EssaiCode
 import app.finbud.data.crypto.HorlogeAndroid
 import app.finbud.data.crypto.ReglagesArgon2id
 import app.finbud.data.crypto.Trousseau
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -175,4 +182,48 @@ class ServiceCoffreTest {
             assertEquals(ResultatEmpreinte.INDISPONIBLE, base.deverrouillerAvecEmpreinte())
             assertFalse(securite.empreinteActivee())
         }
+
+    @Test
+    fun retourDansFinBudPendantUneVerificationDuCodeSansGel() {
+        // Revue de sécurité S1 : un code est en cours de vérification (lancé depuis l'écran) quand on revient dans
+        // FinBud ; comme MainActivity.onStart, le fil de l'écran attend alors le verrou. Avant : gel définitif.
+        val (base, securite) = lancement()
+        runBlocking {
+            assertEquals(EtatBase.Prete, base.ouvrir())
+            assertTrue(securite.activerCode("123456".toCharArray()))
+            base.verrouiller()
+        }
+        var resultat: ResultatCode? = null
+        var attente: Result<Unit>? = null
+        val portee = MainScope()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            portee.launch(Dispatchers.Main.immediate) { resultat = base.deverrouillerAvecCode("123456".toCharArray()) }
+            attente = runCatching { runBlocking { withTimeout(10_000) { base.verrouiller() } } }
+        }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        portee.cancel()
+        assertTrue(checkNotNull(attente).isSuccess, "le fil de l'écran a gelé : ${attente?.exceptionOrNull()}")
+        assertEquals(ResultatCode.Juste, resultat)
+    }
+
+    @Test
+    fun disqueEnPanneUnMessagePasUnPlantage() =
+        runTest {
+            // Revue de sécurité S9 : le compteur d'essais ne peut plus être écrit (comme un téléphone plein).
+            val (base, securite) = lancement()
+            assertEquals(EtatBase.Prete, base.ouvrir())
+            assertTrue(securite.activerCode("123456".toCharArray()))
+            base.verrouiller()
+            File(dossier, "test-service-essais-code.txt.tmp").mkdirs() // écrire le compteur échoue désormais
+            assertEquals(ResultatCode.Impossible, base.deverrouillerAvecCode("123456".toCharArray()))
+            assertEquals(ResultatCode.Impossible, securite.verifierCode("123456".toCharArray()))
+        }
+
+    @Test
+    fun cleRendueParLeTrousseauEffaceeAvantLEcran() {
+        // Revue de sécurité S6 : vérifier, changer ou désactiver le code ne laisse pas de copie de la clé en mémoire.
+        val cle = ByteArray(32) { 7 }
+        assertEquals(ResultatCode.Juste, EssaiCode.Ouvert(cle).versEcran())
+        assertTrue(cle.all { it == 0.toByte() })
+    }
 }

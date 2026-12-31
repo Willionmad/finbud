@@ -57,6 +57,7 @@ object EnveloppeCode {
         }
     }
 
+    @Suppress("TooGenericExceptionCaught") // toute panne du déchiffrement autre qu'un sceau faux → Illisible
     fun ouvrir(
         code: ByteArray,
         octets: ByteArray,
@@ -72,7 +73,16 @@ object EnveloppeCode {
         val chiffre = octets.copyOfRange(TAILLE_ENTETE + TAILLE_IV, octets.size)
         val cleCode = derivation.deriver(code, sel, reglages)
         return try {
-            dechiffrer(cleCode, iv, chiffre, entete)?.let { Ouverture.Ouverte(it) } ?: Ouverture.MauvaisCode
+            Ouverture.Ouverte(dechiffrer(cleCode, iv, chiffre, entete))
+        } catch (e: Exception) {
+            // Seul un sceau faux veut dire « mauvais code » (ou en-tête modifié). Toute autre panne (fournisseur de
+            // chiffrement absent, clé mal formée…) n'est PAS un code faux : l'utilisateur ne doit pas croire l'avoir
+            // oublié (revue de sécurité S5, clôture de l'étape 3).
+            if (estSceauFaux(e)) {
+                Ouverture.MauvaisCode
+            } else {
+                Ouverture.Illisible("déchiffrement impossible (${e::class.simpleName})")
+            }
         } finally {
             cleCode.fill(0)
         }
@@ -124,14 +134,14 @@ object EnveloppeCode {
         associee: ByteArray,
     ): ByteArray = cleGcm(cle).cipher().encryptWithIvBlocking(iv, clair, associee)
 
-    /** Déchiffre ; `null` si le sceau est faux (mauvais code, ou en-tête modifié). */
+    /** Déchiffre ; sceau faux (mauvais code, ou en-tête modifié) → erreur reconnue par [estSceauFaux]. */
     @OptIn(DelicateCryptographyApi::class)
     private fun dechiffrer(
         cle: ByteArray,
         iv: ByteArray,
         chiffre: ByteArray,
         associee: ByteArray,
-    ): ByteArray? = runCatching { cleGcm(cle).cipher().decryptWithIvBlocking(iv, chiffre, associee) }.getOrNull()
+    ): ByteArray = cleGcm(cle).cipher().decryptWithIvBlocking(iv, chiffre, associee)
 
     private fun cleGcm(cle: ByteArray): AES.GCM.Key =
         CryptographyProvider.Default
@@ -143,3 +153,6 @@ object EnveloppeCode {
     private const val BITS_OCTET = 8
     private const val TAILLE_ENTIER = 4
 }
+
+/** Vrai si [erreur] dit que le sceau GCM est faux (et rien d'autre). Propre à chaque plateforme. */
+internal expect fun estSceauFaux(erreur: Throwable): Boolean

@@ -80,6 +80,17 @@ class LimiteEssaisTest {
     }
 
     @Test
+    fun numeroDAllumageChangeSansVraiRedemarrageNeRaccourcitPasLAttente() {
+        // Revue de sécurité S2 : un PC branché change le numéro d'allumage et avance l'heure d'un jour, 5 s après
+        // l'échec. L'horloge depuis l'allumage a continué d'avancer (pas de vrai redémarrage) : seules 5 s comptent.
+        val etat = EtatEssais(10, t0)
+        val triche = InstantTelephone(t0.murMs + 86_400_000, demarrage = 8, monotoneMs = t0.monotoneMs + 5_000)
+        assertEquals(1.hours - 5.seconds, LimiteEssais.attenteRestante(etat, triche))
+        val rebase = LimiteEssais.rebaser(etat, triche)
+        assertEquals(1.hours - 5.seconds, LimiteEssais.attenteRestante(rebase, triche), "rien gagné en rebasant")
+    }
+
+    @Test
     fun numeroDAllumageIllisibleLesDeuxHorlogesDoiventEtreDAccord() {
         val inconnu = t0.copy(demarrage = DEMARRAGE_INCONNU)
         val etat = EtatEssais(5, inconnu)

@@ -50,6 +50,7 @@ object BaseChiffree {
                     .avecPilote(pilote, migrations)
                     .toucher(maintenantMs)
             },
+            fermer = { it.close() },
         )
     }
 
