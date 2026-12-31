@@ -90,13 +90,15 @@ class RevenusTest {
 
     @Test
     fun variableAvantLInstallationNeComptePas() {
+        // Installation le 23/11 (premier mois au prorata, écran 2.1b).
+        val installeLe23 = date(2026, 11, 23)
         val cadeau = revenu(NatureRevenu.VARIABLE, FrequenceRevenu.UNE_FOIS, date(2026, 11, 20))
-        val vus = revenusDuMois(listOf(cadeau), novembre, date(2026, 11, 23), installation)
+        val vus = revenusDuMois(listOf(cadeau), novembre, installeLe23, installeLe23)
         assertEquals(Montant.ZERO, vus.variablesRecus, "déjà couvert par le prorata (question 2)")
-        val leJourMeme = cadeau.copy(datePrevue = installation)
+        val leJourMeme = cadeau.copy(datePrevue = installeLe23)
         assertEquals(
             centimes(10_000),
-            revenusDuMois(listOf(leJourMeme), novembre, installation, installation).variablesRecus,
+            revenusDuMois(listOf(leJourMeme), novembre, installeLe23, installeLe23).variablesRecus,
         )
     }
 

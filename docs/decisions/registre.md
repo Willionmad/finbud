@@ -37,6 +37,7 @@
 | DA-037 | Noyau du budget : rôles de `core:time`, `core:model`, `core:domain` ; kotlinx-datetime 0.8.0 ; horloge injectée | 31/12/2026 | Acceptée |
 | DA-038 | Types métier du budget : valeurs immuables qui refusent l'impossible ; mois figé sans B0 figé | 31/12/2026 | Acceptée |
 | DA-039 | Calcul de B0 : dates qui reviennent, rattrapage, suppression, revenus, épargne prévue | 31/12/2026 | Acceptée |
+| DA-040 | Dépenses et chèques : où compte chaque dépense, actions de 2.3, partage, soldes du foyer en local | 31/12/2026 | Acceptée |
 
 ---
 
@@ -714,3 +715,22 @@
 - **Alternatives écartées** : de proche en proche (le 31 deviendrait le 28 pour toujours après février) ; compter un variable d'avant l'installation (compté deux fois avec le prorata) ; écart de l'épargne toujours au projet de priorité 1 (il pouvait devenir négatif pour de très petites sommes).
 - **Conséquences** : le prorata, le reste à vivre et la santé viennent au lot 4 ; la base (étape 6) devra figer E le premier jour et garder les charges supprimées avec leur date.
 - **Preuves** : 43 tests (`core:domain`) : familles 4, 5 et 6 de `V2_13` §8, exemple d'Alex, et une propriété (5 000 partages d'épargne au hasard : total exact, aucune part négative, ordre sans effet). Couverture 100 % des lignes. **Fautes volontaires** : rattrapage supprimé → 4 tests rouges ; mensualité tronquée au lieu d'arrondie → 1 test rouge (ajouté après avoir vu que les exemples de `V2_13` ne la détectaient pas).
+
+## DA-040 — Dépenses et chèques : où compte chaque dépense, actions de 2.3, partage, soldes du foyer en local
+
+- **Date** : 31/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 4, lot 3 (`V2_13` §5, §6, §8 ; A23 point 50 ; réponses de l'utilisateur du 31/12 aux questions 2 et 8).
+- **Contexte** : `V2_13` fixe la variante « B mensuelle » (un chèque compte dans le mois de son débit, dès sa saisie), le « Débité » automatique, les actions de 2.3, les limites de date et le partage (solde du foyer à l'achat, part de chacun au débit). Restent des choix de détail pour le code.
+- **Décision** :
+  1. **Modèle** (`core:model`) : `Partage` (foyer, membres, poids, payeur ; poids comme `repartir` : 50/50 = `[1, 1]`, 100 % proche = `[0, 1]`) ajouté à la dépense ; `Remboursement` entre deux membres ; `RappelCheques` (1, 3, 7, 15 jours, **7 par défaut**) ; `estAnnulee`.
+  2. **Où compte une dépense** : dans le mois de sa date de rattachement (débit réel, sinon prévu, sinon achat), **sauf** si elle est annulée ou rangée **avant l'installation** (question 2 : le prorata la couvre).
+  3. **D, Q, Dj** : D = dépenses personnelles ; Q = **ma part** des dépenses partagées (`repartir`, centime restant au payeur, DA-017 ; 0 si je ne suis pas dans le partage) ; **Dj = achats du jour qui comptent ce mois-ci, ma part comprise pour une dépense partagée** (sinon le budget du jour bougerait dans la journée après un achat partagé).
+  4. **« Déjà engagé pour [mois] »** : une ligne par mois futur concerné, dans l'ordre, avec ma part ; rien s'il n'y en a pas.
+  5. **Statut** : « À débiter » devient « Débité » **le jour même** de la date prévue (« considérés comme débités aujourd'hui », `V2_13` §5) ; le statut enregistré n'est pas réécrit par le noyau.
+  6. **Actions de 2.3** en fonctions pures : **Reporter** (nouvelle date prévue, de nouveau « À débiter », vraie date effacée) ; **Marquer comme débité** (vraie date, la date prévue est gardée) ; **Chèque non encaissé** (annulé). Refusées sur un paiement immédiat.
+  7. **Limites de date** : date **prévue** strictement après l'achat et au plus 12 mois plus tard (12 mois tout juste acceptés) ; date **réelle** pas avant l'achat (encaissement le jour même possible) et pas dans le futur.
+  8. **Rappel** : date prévue − 1, 3, 7 ou 15 jours ; aucun rappel pour un chèque débité ou annulé (la programmation des notifications viendra à l'étape 11).
+  9. **Soldes du foyer** (local, étape 10 pour la synchronisation) : la dette naît **à la date d'achat** ; chaque membre = payé − sa part + remboursé − reçu ; un chèque annulé ne crée aucune dette ; la somme des soldes vaut toujours zéro ; **les remboursements ne touchent jamais le reste à vivre**.
+- **Raisons** : `V2_13` §5 et §8 ; mêmes règles d'arrondi que partout (DA-017) ; Dj cohérent avec Q ; actions pures testables, que les écrans appelleront tels quels.
+- **Alternatives écartées** : Dj sans les parts partagées (budget du jour qui change dans la journée) ; « Débité » le lendemain de la date prévue (contraire au texte de la notification) ; date de débit prévue le jour même de l'achat (ce n'est plus un paiement différé) ; dette du foyer au débit (`V2_13` : la dette naît à l'achat).
+- **Conséquences** : l'écran 2.3 et la saisie 3.3 utiliseront ces fonctions (étapes 5 et 6) ; le nom du mois de « Déjà engagé pour [mois] » reste à choisir avec les écrans (DA-037) ; l'identité « moi » dans un foyer viendra avec les comptes (étape 9).
+- **Preuves** : 26 nouveaux tests dans `core:domain` (famille 7 de `V2_13` §8 : même mois, mois suivant, report qui change de mois dans les deux sens, encaissement plus tôt, annulation, montant corrigé, chèque partagé, limites de date, rappel) et 3 dans `core:model` ; exemple d'Alex au 23/11 : **D = 694,18 €, Q = 60 €, Dj = 25,95 €, déjà engagé pour décembre 300 €** ; propriétés : 200 ordres de saisie au hasard donnent le même résultat, 500 foyers au hasard ont des soldes de somme nulle. **Fautes volontaires** : « Débité » le lendemain, dette au débit, chèque annulé compté → chaque fois un test rouge.
