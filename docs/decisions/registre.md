@@ -36,6 +36,7 @@
 | DA-026 | Langue de l'application par AppCompat, synchronisée avec Android 13 et plus | 31/12/2026 | Acceptée |
 | DA-037 | Noyau du budget : rôles de `core:time`, `core:model`, `core:domain` ; kotlinx-datetime 0.8.0 ; horloge injectée | 31/12/2026 | Acceptée |
 | DA-038 | Types métier du budget : valeurs immuables qui refusent l'impossible ; mois figé sans B0 figé | 31/12/2026 | Acceptée |
+| DA-039 | Calcul de B0 : dates qui reviennent, rattrapage, suppression, revenus, épargne prévue | 31/12/2026 | Acceptée |
 
 ---
 
@@ -694,3 +695,22 @@
 - **Alternatives écartées** : une date de réception pour chaque revenu (`V2_13` §8 ; inutile tant que « Reçu » est automatique, à ajouter si un écran permet un jour de marquer « reçu plus tôt ») ; garder B0 figé (une charge ajoutée en cours de mois n'aurait eu d'effet que le mois suivant, contraire à `V2_13` §4) ; des identifiants typés (`IdDepense`…) dès maintenant (à voir avec la base).
 - **Conséquences** : la base (étape 6) devra rejeter ou corriger une donnée impossible avant de créer ces types ; une charge supprimée reste en base avec sa date de suppression au moins jusqu'à la fin du mois.
 - **Preuves** : 7 tests (`core:model`, `BudgetTest`), dont le chèque de 300 € rangé en décembre, puis en novembre s'il est encaissé plus tôt ; couverture 100 % des lignes.
+
+## DA-039 — Calcul de B0 : dates qui reviennent, rattrapage, suppression, revenus, épargne prévue
+
+- **Date** : 31/12/2026 · **Statut** : Acceptée (validée par l'utilisateur le 31/12) · **Origine** : étape 4, lot 2 (`V2_13` §3 et §4 ; réponses de l'utilisateur du 31/12 aux questions 1, 2, 4 à 8).
+- **Contexte** : les réponses du 31/12 fixent les règles ; leur traduction en code demande quelques choix de détail que `V2_13` ne prévoit pas (dates qui reviennent en fin de mois, début de l'épargne d'une charge, projets de l'onboarding, revenus d'avant l'installation).
+- **Décision** (`core:domain`, fonctions pures) :
+  1. **Dates qui reviennent** (prélèvements, revenus) : chaque date se calcule **depuis la date connue** (`ancre + k × cycle`, k = 0, 1, 2…), jamais de proche en proche : un prélèvement du 31 tombe le 28 en février puis de nouveau le 31 en mars. Rien avant la date connue (ce qui n'a pas commencé ne compte pas).
+  2. **Charges** : `C` = équivalents mensuels (arrondis au plus proche) + rattrapages. **Rattrapage** = montant − équivalent mensuel × mois mis de côté ; les mois mis de côté vont du plus tardif de ces deux mois (celui de l'ajout, celui qui suit le prélèvement précédent) au mois du prélèvement compris, au plus 3 ou 12. Il règle aussi les centimes de l'arrondi du lissage (+ 0,01 € pour 100 € par trimestre, − 0,01 € pour 200 €). Le rattrapage annoncé dans 6.9 est celui du premier prélèvement à partir de l'ajout.
+  3. **Charge supprimée pendant le mois** : gardée si un prélèvement du mois a eu lieu **au plus tard le jour de la suppression** ; sinon elle sort (sans date : elle sort). Supprimée avant le mois : absente ; après la fin du mois : le mois compte normalement. Une charge mensuelle dont deux dates tombent dans le même mois (mois qui commencent le 29, 30 ou 31) n'est **déduite qu'une fois**.
+  4. **Revenus fixes** : un mensuel compte **une fois par mois** à partir du mois de sa première date (toujours s'il est sans date), même si deux dates ou aucune ne tombent dans le mois ; trimestriel, annuel, « une fois » : en entier pour chaque date du mois ; non mensuel sans date : rien.
+  5. **Revenus variables** : chaque date du mois est un versement, **reçu** si elle est passée (aujourd'hui compris), sinon **à venir** ; sans date : ni reçu ni à venir. **Un variable daté d'avant l'installation ne compte pas** le premier mois, comme une dépense d'avant l'installation (question 2, appliquée aux revenus par symétrie).
+  6. **Épargne prévue E** : un projet compte si **créé avant le premier jour du mois, ou au plus tard le jour de l'installation** (projets de l'onboarding). Mensualité : avec cible **et** date cible, (cible − déjà épargné au premier jour) ÷ mois restants compris, arrondie au plus proche ; cible atteinte ou date dépassée : 0 € avec un état pour l'écran 4.2 ; sinon, sa part de l'épargne globale.
+  7. **Partage de l'épargne globale** : parts arrondies au plus proche, écart au projet de priorité 1 ; si cela le rendait négatif, à la plus grosse part ; total exact ; même résultat quel que soit l'ordre des projets (tri par priorité puis identifiant).
+  8. **Dépassement** = max(0 ; V − E), V = versements datés dans le mois (projets récents compris).
+  9. **B0 = RF − C − E**, recalculé à chaque fois, E reçu en paramètre (figé par la couche du dessus).
+- **Raisons** : les exemples de `V2_13` retombent tous juste (883,49 € ; 87,02 et 15,00 € ; 174,04 et 105,00 € ; 85,82 · 51,50 · 34,33 € ; 171,65 € ; 333,33 puis 242,42 € ; 1 000 € de dépassement ; B0 = 1 544,86 €) ; calcul depuis l'ancre = aucune dérive au fil des années ; un fixe mensuel stable évite qu'un mois « perde » le salaire à cause du calendrier.
+- **Alternatives écartées** : de proche en proche (le 31 deviendrait le 28 pour toujours après février) ; compter un variable d'avant l'installation (compté deux fois avec le prorata) ; écart de l'épargne toujours au projet de priorité 1 (il pouvait devenir négatif pour de très petites sommes).
+- **Conséquences** : le prorata, le reste à vivre et la santé viennent au lot 4 ; la base (étape 6) devra figer E le premier jour et garder les charges supprimées avec leur date.
+- **Preuves** : 43 tests (`core:domain`) : familles 4, 5 et 6 de `V2_13` §8, exemple d'Alex, et une propriété (5 000 partages d'épargne au hasard : total exact, aucune part négative, ordre sans effet). Couverture 100 % des lignes. **Fautes volontaires** : rattrapage supprimé → 4 tests rouges ; mensualité tronquée au lieu d'arrondie → 1 test rouge (ajouté après avoir vu que les exemples de `V2_13` ne la détectaient pas).
